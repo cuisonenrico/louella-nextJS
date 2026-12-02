@@ -81,10 +81,10 @@ export function suggestedTypeFor(
 }
 
 /**
- * Fixtures and equipment the bakery counts on the same sheet but which are
- * deliberately absent from the product catalog (see prisma/seed-products.sql:
- * "Equipment excluded entirely"). Without this list every import reports
- * ~160 spurious "Product not found" errors and buries the real ones.
+ * Fixtures and equipment the bakery counts on the same sheet (page 4). When
+ * the catalog holds one as an equipment product (Product.isEquipment) its row
+ * imports like any other; when it does not, the row is skipped quietly rather
+ * than reported as ~160 spurious "Product not found" errors.
  */
 const IGNORED_LABELS = new Set(
   [

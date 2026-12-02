@@ -6,6 +6,8 @@ export interface AliasRow {
   sheetLabel: string; // lowercased, trimmed
   section: string | null; // 'bote' | null
   priceHint: number | null;
+  /** The sheet's PAGE block this alias applies to; null/absent = any page. */
+  page?: number | null;
   productId: number;
 }
 
@@ -59,13 +61,18 @@ function samePrice(a: number, b: number): boolean {
  *     In the bote section the price must match a candidate;
  *   - a label that any alias disambiguates by price is `ambiguous` when no
  *     alias covers the observed price;
- *   - a bote row with no bote-scoped alias and no price match is `ambiguous`.
+ *   - a bote row with no bote-scoped alias and no price match is `ambiguous`;
+ *   - a label that any alias scopes to a page (Pandesal on page 1 = AM,
+ *     page 2 = PM: same label, same price, two products) is `ambiguous` on a
+ *     page no alias covers, rather than falling back to the name.
  */
 export class LabelResolver {
   private readonly byKey = new Map<string, number>();
   // Labels that at least one alias disambiguates by price. For these the
   // catalog name alone is never a safe answer.
   private readonly priceDisambiguated = new Set<string>();
+  // Labels that at least one alias ties to a page block.
+  private readonly pageScoped = new Set<string>();
 
   constructor(
     aliases: AliasRow[],
@@ -77,11 +84,13 @@ export class LabelResolver {
       // it — alias rows are hand-written SQL. Normalize on load so a stray
       // 'Bonette' cannot silently never match.
       const label = a.sheetLabel.trim().toLowerCase();
+      const page = a.page ?? null;
       this.byKey.set(
-        LabelResolver.key(label, a.section, a.priceHint),
+        LabelResolver.key(label, a.section, a.priceHint, page),
         a.productId,
       );
       if (a.priceHint !== null) this.priceDisambiguated.add(label);
+      if (page !== null) this.pageScoped.add(label);
     }
   }
 
@@ -89,8 +98,9 @@ export class LabelResolver {
     label: string,
     section: string | null,
     price: number | null,
+    page: number | null = null,
   ): string {
-    return `${label}|${section ?? ''}|${price ?? ''}`;
+    return `${label}|${section ?? ''}|${price ?? ''}|${page ?? ''}`;
   }
 
   /** The product's price as it stood on `date`, falling back to its current price. */
@@ -109,9 +119,18 @@ export class LabelResolver {
     section: SheetSection,
     price: number | null,
     date?: Date,
+    page?: number,
   ): Resolution {
     const name = label.trim().toLowerCase();
     const sec = section === 'bote' ? 'bote' : null;
+
+    // 0. A page-scoped alias wins over everything for its page.
+    if (page !== undefined) {
+      for (const pr of [price, null]) {
+        const hit = this.byKey.get(LabelResolver.key(name, sec, pr, page));
+        if (hit !== undefined) return { kind: 'matched', productId: hit };
+      }
+    }
 
     // 1. Explicit alias. A bote row may only be resolved by a bote-scoped
     // alias: `section: null` means "main body", so falling through to the
@@ -130,6 +149,19 @@ export class LabelResolver {
     for (const k of aliasKeys) {
       const hit = this.byKey.get(k);
       if (hit !== undefined) return { kind: 'matched', productId: hit };
+    }
+
+    // The label is split by page, but no alias covers this row's page. The
+    // name would pick one of the split products at random — refuse.
+    if (this.pageScoped.has(name)) {
+      return {
+        kind: 'ambiguous',
+        reason:
+          `"${label.trim()}" is split by page — ProductAlias rows map it to a ` +
+          `different product on each PAGE block — but none covers page ` +
+          `${page ?? 'n/a'}. Add a ProductAlias row for sheetLabel "${name}" ` +
+          `with page ${page ?? 'set'} pointing at the correct product.`,
+      };
     }
 
     // An alias separates this label by price, but none covers this row's

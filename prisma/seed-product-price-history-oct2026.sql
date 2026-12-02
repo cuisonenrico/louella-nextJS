@@ -1,0 +1,228 @@
+-- ---------------------------------------------------------------------------
+-- LOUELLA BAKERY — Product Price History Seed
+-- Source: Oct30-Nov13-2026.xlsx. GENERATED — do not edit by hand. Regenerate with:
+--   node scripts/generate-workbook-seeds.mjs Oct30-Nov13-2026.xlsx --tag oct2026 --through 2026-11-10
+--
+-- Owns: ProductPriceHistory. Run AFTER seed-products-oct2026.sql.
+--
+-- Every product gets its price as of 2026-10-29 (the first sheet), then
+-- one row for each day its price differs from the day before. Sales on past
+-- days are valued at the price in force that day (getEffectivePrice), so these
+-- rows are what make the revenue figures match the paper sheet.
+--
+-- Products whose price moved in this workbook (5):
+--   Small                      10-29 40 -> 10-30 38 -> 10-31 40
+--   Putok Pack                 10-29 30 -> 10-31 400 -> 11-01 30
+--   Pandecoco Pack             10-29 45 -> 10-30 190 -> 10-31 45 -> 11-03 900 -> 11-04 45
+--   Pandesal Pack ₱40          10-29 40 -> 11-05 800 -> 11-06 40 -> 11-08 400 -> 11-09 40
+--   Butchi / Buko Slice        10-29 12 -> 11-06 8 -> 11-07 12
+--
+-- Single-day spikes (e.g. a pack sold at a bulk price for one special order)
+-- are recorded as written on the sheet, followed by the return to normal.
+-- ---------------------------------------------------------------------------
+
+BEGIN;
+
+TRUNCATE TABLE "ProductPriceHistory" RESTART IDENTITY;
+
+INSERT INTO "ProductPriceHistory" ("productId", price, "effectiveAt", "createdAt")
+SELECT p.id, v.price, v.effective_at::date, NOW()
+FROM (VALUES
+  ('Buns Big',                38.00, '2026-10-29'),
+  ('Buns Small',              28.00, '2026-10-29'),
+  ('Buns Hotdog',             38.00, '2026-10-29'),
+  ('Cinnamon Round',          40.00, '2026-10-29'),
+  ('Ensaymada Big',           30.00, '2026-10-29'),
+  ('Ensaymada Small',          8.00, '2026-10-29'),
+  ('Pandecoco',               10.00, '2026-10-29'),
+  ('Pandesal AM',              3.00, '2026-10-29'),
+  ('Pineapple Pie',            8.00, '2026-10-29'),
+  ('Putok Square',             7.00, '2026-10-29'),
+  ('Raisin Bread',            72.00, '2026-10-29'),
+  ('Silang Small',            12.00, '2026-10-29'),
+  ('Spanish Bread ₱5',         5.00, '2026-10-29'),
+  ('Sweet Monay',             45.00, '2026-10-29'),
+  ('Tasty Jumbo',             75.00, '2026-10-29'),
+  ('Tasty Medium',            65.00, '2026-10-29'),
+  ('Tasty Small',             40.00, '2026-10-29'),
+  ('Toasted Small',           30.00, '2026-10-29'),
+  ('Toasted Med',             32.00, '2026-10-29'),
+  ('Toasted Large',           35.00, '2026-10-29'),
+  ('Others',                  20.00, '2026-10-29'),
+  ('Bread 1',                 15.00, '2026-10-29'),
+  ('Bread 2',                 20.00, '2026-10-29'),
+  ('Bread 3',                 30.00, '2026-10-29'),
+  ('Bread 4',                 25.00, '2026-10-29'),
+  ('Jumbo',                   75.00, '2026-10-29'),
+  ('Med',                     65.00, '2026-10-29'),
+  ('Small',                   40.00, '2026-10-29'),
+  ('Small',                   38.00, '2026-10-30'),
+  ('Small',                   40.00, '2026-10-31'),
+  ('Halfmoon',                 7.00, '2026-10-29'),
+  ('Ensaymada Pack',          35.00, '2026-10-29'),
+  ('Silang Pack',             45.00, '2026-10-29'),
+  ('Putok Pack',              30.00, '2026-10-29'),
+  ('Putok Pack',             400.00, '2026-10-31'),
+  ('Putok Pack',              30.00, '2026-11-01'),
+  ('Pandecoco Pack',          45.00, '2026-10-29'),
+  ('Pandecoco Pack',         190.00, '2026-10-30'),
+  ('Pandecoco Pack',          45.00, '2026-10-31'),
+  ('Pandecoco Pack',         900.00, '2026-11-03'),
+  ('Pandecoco Pack',          45.00, '2026-11-04'),
+  ('Pandesal Pack ₱40',       40.00, '2026-10-29'),
+  ('Pandesal Pack ₱40',      800.00, '2026-11-05'),
+  ('Pandesal Pack ₱40',       40.00, '2026-11-06'),
+  ('Pandesal Pack ₱40',      400.00, '2026-11-08'),
+  ('Pandesal Pack ₱40',       40.00, '2026-11-09'),
+  ('Pandesal Pack ₱1000',   1000.00, '2026-10-29'),
+  ('B-day Cake Rd',          500.00, '2026-10-29'),
+  ('B-day Cake Sq',          530.00, '2026-10-29'),
+  ('Banana Loaf',            105.00, '2026-10-29'),
+  ('Banana Cake Slice',       28.00, '2026-10-29'),
+  ('Beehive',                 30.00, '2026-10-29'),
+  ('Brownies',                28.00, '2026-10-29'),
+  ('Butter Cake',             25.00, '2026-10-29'),
+  ('Butter Cake Rnd',        530.00, '2026-10-29'),
+  ('Butter Cake Sq',         550.00, '2026-10-29'),
+  ('Cheese Cake',             12.00, '2026-10-29'),
+  ('Choco Cupcake',           15.00, '2026-10-29'),
+  ('Choco Cake Rd',          530.00, '2026-10-29'),
+  ('Choco Cake Sq',          560.00, '2026-10-29'),
+  ('Choco Rolls',            380.00, '2026-10-29'),
+  ('Choco Rolls 1/2',        250.00, '2026-10-29'),
+  ('Crinkles',                60.00, '2026-10-29'),
+  ('Custard Medium',          32.00, '2026-10-29'),
+  ('Cheese Bar',              15.00, '2026-10-29'),
+  ('Egg pie',                 37.00, '2026-10-29'),
+  ('Hopia',                    8.00, '2026-10-29'),
+  ('Jelly Roll',              17.00, '2026-10-29'),
+  ('Kababayan',                8.00, '2026-10-29'),
+  ('Kababayan (pack)',        50.00, '2026-10-29'),
+  ('Macaroons',                6.00, '2026-10-29'),
+  ('Mini Roll',               35.00, '2026-10-29'),
+  ('Mocha Cake Rd',          520.00, '2026-10-29'),
+  ('Mocha Cake Sq',          540.00, '2026-10-29'),
+  ('Mocha Rolls',            360.00, '2026-10-29'),
+  ('Mocha Rolls 1/2',        215.00, '2026-10-29'),
+  ('Orange Cake',             62.00, '2026-10-29'),
+  ('Pandesal PM',              3.00, '2026-10-29'),
+  ('BROWNIES TUB',           120.00, '2026-10-29'),
+  ('Sliced Cake Rd',          30.00, '2026-10-29'),
+  ('Special Mamon',           28.00, '2026-10-29'),
+  ('Spanish Bread ₱8',         8.00, '2026-10-29'),
+  ('Ube Bar',                  7.00, '2026-10-29'),
+  ('Ube Rolls',              360.00, '2026-10-29'),
+  ('Ube Rolls 1/2',          215.00, '2026-10-29'),
+  ('Yema Rolls',             360.00, '2026-10-29'),
+  ('Yema Rolls 1/2',         215.00, '2026-10-29'),
+  ('Yema Toast',              15.00, '2026-10-29'),
+  ('Sliced Cake (others)',    85.00, '2026-10-29'),
+  ('Marble Choco',           360.00, '2026-10-29'),
+  ('Bday small',             405.00, '2026-10-29'),
+  ('Choco small',            405.00, '2026-10-29'),
+  ('Yema Round',             520.00, '2026-10-29'),
+  ('Yema Square',            550.00, '2026-10-29'),
+  ('Butter small',           540.00, '2026-10-29'),
+  ('Yema Roll Slice',         35.00, '2026-10-29'),
+  ('Mocha Small',            405.00, '2026-10-29'),
+  ('Ube Square',             550.00, '2026-10-29'),
+  ('Ube Small',              405.00, '2026-10-29'),
+  ('Ube Round',              520.00, '2026-10-29'),
+  ('Brazo De Mercedes',      420.00, '2026-10-29'),
+  ('Inipit',                  15.00, '2026-10-29'),
+  ('Banana Cupcake',          15.00, '2026-10-29'),
+  ('Pianono',                 15.00, '2026-10-29'),
+  ('American Bread',           7.00, '2026-10-29'),
+  ('Binangkal',                8.00, '2026-10-29'),
+  ('Butchi / Buko Slice',     12.00, '2026-10-29'),
+  ('Butchi / Buko Slice',      8.00, '2026-11-06'),
+  ('Butchi / Buko Slice',     12.00, '2026-11-07'),
+  ('Cheese Bread',            60.00, '2026-10-29'),
+  ('Cheese Doughnut',         17.00, '2026-10-29'),
+  ('Cheese Roll',             13.00, '2026-10-29'),
+  ('Cinnamon loaf',           65.00, '2026-10-29'),
+  ('Cookies Choco',            7.00, '2026-10-29'),
+  ('Ham & Chiz Orig',         16.00, '2026-10-29'),
+  ('Monggo Loaf',             62.00, '2026-10-29'),
+  ('Toasted Siopao',          15.00, '2026-10-29'),
+  ('Pudding',                 10.00, '2026-10-29'),
+  ('Sampaloc',                 7.00, '2026-10-29'),
+  ('Spl Ensaymada B',        150.00, '2026-10-29'),
+  ('Bibingka',                25.00, '2026-10-29'),
+  ('Ube Loaf',                62.00, '2026-10-29'),
+  ('Kalihim',                 10.00, '2026-10-29'),
+  ('Snowball',                12.00, '2026-10-29'),
+  ('Hawaiian Pizza',          30.00, '2026-10-29'),
+  ('Rolyo',                   12.00, '2026-10-29'),
+  ('Ube Special Semada',      28.00, '2026-10-29'),
+  ('Ham Pork Floss',          39.00, '2026-10-29'),
+  ('Pandesiosa',              62.00, '2026-10-29'),
+  ('Ham and Cheese Spl',      28.00, '2026-10-29'),
+  ('Bavarian',                25.00, '2026-10-29'),
+  ('Dinner Roll',             70.00, '2026-10-29'),
+  ('Torta',                   15.00, '2026-10-29'),
+  ('Choco buns',              17.00, '2026-10-29'),
+  ('Mexico b',                18.00, '2026-10-29'),
+  ('Bonette ₱30',             30.00, '2026-10-29'),
+  ('Custard creme',          105.00, '2026-10-29'),
+  ('Monggo roll',             15.00, '2026-10-29'),
+  ('Ube roll',                15.00, '2026-10-29'),
+  ('Bonette ₱8',               8.00, '2026-10-29'),
+  ('Mushroom',                35.00, '2026-10-29'),
+  ('Lambingan',               10.00, '2026-10-29'),
+  ('Butter Cookies',         120.00, '2026-10-29'),
+  ('Otap',                     5.00, '2026-10-29'),
+  ('Merengue',                30.00, '2026-10-29'),
+  ('Litro ₱10',               10.00, '2026-10-29'),
+  ('Kasalo ₱10',              10.00, '2026-10-29'),
+  ('8oz',                      5.00, '2026-10-29'),
+  ('Cobra ₱5',                 5.00, '2026-10-29'),
+  ('Vitamilk ₱5',              5.00, '2026-10-29'),
+  ('Vitamilk ₱25',            25.00, '2026-10-29'),
+  ('Solo',                    20.00, '2026-10-29'),
+  ('Nestea',                  25.00, '2026-10-29'),
+  ('C2 350ml',                30.00, '2026-10-29'),
+  ('Dari Crème',              52.00, '2026-10-29'),
+  ('Tetra',                   25.00, '2026-10-29'),
+  ('P Juice',                 32.00, '2026-10-29'),
+  ('Chuckie',                 37.00, '2026-10-29'),
+  ('Powerade',                18.00, '2026-10-29'),
+  ('Boost',                   30.00, '2026-10-29'),
+  ('Mineral Big',             20.00, '2026-10-29'),
+  ('Mineral Sm',              15.00, '2026-10-29'),
+  ('Cobra ₱20',               20.00, '2026-10-29'),
+  ('Kasalo ₱35',              35.00, '2026-10-29'),
+  ('Litro ₱45',               45.00, '2026-10-29'),
+  ('1.5',                     77.00, '2026-10-29'),
+  ('Gatorade',                35.00, '2026-10-29'),
+  ('Pulpy',                   18.00, '2026-10-29'),
+  ('Pepsi / Mdew',            20.00, '2026-10-29'),
+  ('Peanut Butter',           80.00, '2026-10-29'),
+  ('Zest O',                  12.00, '2026-10-29'),
+  ('Fuze',                    15.00, '2026-10-29'),
+  ('Wilkins Big',             20.00, '2026-10-29'),
+  ('Wilkins Sm',              15.00, '2026-10-29'),
+  ('Boost Sm',                15.00, '2026-10-29'),
+  ('Chuckie Sm',              23.00, '2026-10-29'),
+  ('Yakult',                  13.00, '2026-10-29'),
+  ('Sakto/Swakto',            17.00, '2026-10-29'),
+  ('Mismo',                   25.00, '2026-10-29'),
+  ('8oz Softdrinks',          15.00, '2026-10-29'),
+  ('Drum',                   280.00, '2026-10-29'),
+  ('Real Leaf',               32.00, '2026-10-29'),
+  ('Predator',                22.00, '2026-10-29'),
+  ('Peanut Butter XL',       130.00, '2026-10-29'),
+  ('Peanut Butter L',        100.00, '2026-10-29')
+) AS v(name, price, effective_at)
+JOIN "Product" p ON p.name = v.name AND p."deletedAt" IS NULL;
+
+DO $$
+DECLARE n int;
+BEGIN
+  SELECT COUNT(*) INTO n FROM "ProductPriceHistory";
+  IF n <> 185 THEN
+    RAISE EXCEPTION 'expected 185 price rows, wrote % — run seed-products-oct2026.sql first', n;
+  END IF;
+END $$;
+
+COMMIT;

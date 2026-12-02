@@ -209,6 +209,8 @@ model ProductAlias {
   // lower(trim(...)) so it cannot duplicate
   section    String? // 'bote' for the deposit block; null = main body
   priceHint  Decimal? @db.Decimal(10, 2) // last-resort tie-break within one file
+  page       Int? // the sheet's PAGE block; null = any. Separates one label
+  // listed twice at the same price (Pandesal AM on page 1, PM on page 2)
   notes      String?
   createdAt  DateTime @default(now())
 

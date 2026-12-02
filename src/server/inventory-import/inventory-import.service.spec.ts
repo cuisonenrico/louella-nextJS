@@ -991,6 +991,68 @@ describe('InventoryImportService', () => {
       expect(res.sheets[0].errors).toEqual([]);
     });
 
+    it('imports an equipment row when the catalog holds that item', async () => {
+      prisma.product.findMany.mockResolvedValue([
+        { id: 1, name: 'Pandesal', price: 0 },
+        { id: 50, name: 'Estante', price: 30000 },
+      ]);
+      prisma.productAlias.findMany.mockResolvedValue([]);
+      const buf = buildWorkbook([
+        {
+          name: 'Day (1)',
+          dateHeader: '4/14/26',
+          rows: [
+            ['Pandesal', 10, 3, 1],
+            ['PAGE 4', 0, 0, 0],
+            ['Estante', 0, 3, 0],
+            ['Freezer', 0, 0, 0], // not in this catalog: skipped quietly
+          ],
+        },
+      ]);
+
+      const res = await service.importWorkbook(buf, 7, 'sheet.xlsx');
+
+      const ids = prisma.inventory.upsert.mock.calls.map(
+        (c) => c[0].where.branchId_productId_date.productId,
+      );
+      expect(ids).toEqual([1, 50]);
+      expect(res.sheets[0].errors).toEqual([]);
+    });
+
+    it('splits one label across pages by page-scoped aliases (Pandesal AM / PM)', async () => {
+      prisma.product.findMany.mockResolvedValue([
+        { id: 8, name: 'Pandesal AM', price: 3 },
+        { id: 74, name: 'Pandesal PM', price: 3 },
+      ]);
+      prisma.productAlias.findMany.mockResolvedValue([
+        { sheetLabel: 'pandesal', section: null, priceHint: null, page: 1, productId: 8 },
+        { sheetLabel: 'pandesal', section: null, priceHint: null, page: 2, productId: 74 },
+      ]);
+      const buf = buildWorkbook([
+        {
+          name: 'Day (1)',
+          dateHeader: '4/14/26',
+          rows: [
+            ['Pandesal', 720, 50, 3],
+            ['PAGE 2', 0, 0, 0],
+            ['Pandesal', 480, 302, 0],
+          ],
+        },
+      ]);
+
+      const res = await service.importWorkbook(buf, 7, 'sheet.xlsx');
+
+      const written = prisma.inventory.upsert.mock.calls.map((c) => [
+        c[0].where.branchId_productId_date.productId,
+        c[0].create.delivery,
+      ]);
+      expect(written).toEqual([
+        [8, 720],
+        [74, 480],
+      ]);
+      expect(res.sheets[0].errors).toEqual([]);
+    });
+
     it('aborts a bote-section label with no alias even when the catalog name is unique, proving section context flows from the sheet into the resolver', async () => {
       // "Litro" has a single catalog match, so if section tracking were
       // broken (label resolved as if it were always 'main'), this would

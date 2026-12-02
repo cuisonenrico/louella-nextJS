@@ -53,6 +53,35 @@ describe('LabelResolver', () => {
     expect((res as { reason: string }).reason).toMatch(/Bonette/);
   });
 
+  describe('page-scoped aliases (Pandesal AM on page 1, PM on page 2)', () => {
+    const split = new Map<string, ProductCandidate[]>([
+      ['pandesal am', [p(8, 3)]],
+      ['pandesal pm', [p(74, 3)]],
+    ]);
+    const pageAliases: AliasRow[] = [
+      { sheetLabel: 'pandesal', section: null, priceHint: null, page: 1, productId: 8 },
+      { sheetLabel: 'pandesal', section: null, priceHint: null, page: 2, productId: 74 },
+    ];
+
+    it('routes the same label at the same price by page', () => {
+      const r = new LabelResolver(pageAliases, split);
+      expect(r.resolve('Pandesal', 'main', 3, undefined, 1)).toEqual({ kind: 'matched', productId: 8 });
+      expect(r.resolve('Pandesal', 'main', 3, undefined, 2)).toEqual({ kind: 'matched', productId: 74 });
+    });
+
+    it('refuses a page no alias covers instead of guessing', () => {
+      const r = new LabelResolver(pageAliases, split);
+      const res = r.resolve('Pandesal', 'main', 3, undefined, 3);
+      expect(res.kind).toBe('ambiguous');
+      expect((res as { reason: string }).reason).toMatch(/split by page/);
+    });
+
+    it('leaves labels without page aliases unaffected', () => {
+      const r = new LabelResolver(pageAliases, catalog);
+      expect(r.resolve('Litro', 'main', 45, undefined, 4)).toEqual({ kind: 'matched', productId: 147 });
+    });
+  });
+
   it('reports unmatched for a name absent from catalog and aliases', () => {
     const r = new LabelResolver(aliases, catalog);
     expect(r.resolve('Peanut Butter XL', 'main', 90)).toEqual({ kind: 'unmatched' });

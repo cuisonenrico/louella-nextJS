@@ -319,6 +319,7 @@ export class InventoryImportService {
           sheetLabel: true,
           section: true,
           priceHint: true,
+          page: true,
           productId: true,
         },
       }),
@@ -341,6 +342,7 @@ export class InventoryImportService {
           sheetLabel: a.sheetLabel,
           section: a.section,
           priceHint: a.priceHint === null ? null : Number(a.priceHint),
+          page: a.page,
           productId: a.productId,
         })),
       catalog,
@@ -420,12 +422,21 @@ export class InventoryImportService {
       page = pageForRow(productName, page);
 
       if (isSkippableLabel(productName)) continue;
-      if (isIgnoredLabel(productName)) continue;
 
       const price = parsePrice(row['__EMPTY']);
       // The sheet's own date decides which price was in force, so a workbook
       // from last year resolves against last year's prices.
-      const res = resolver.resolve(productName, section, price, sheetDate);
+      const res = resolver.resolve(
+        productName,
+        section,
+        price,
+        sheetDate,
+        page,
+      );
+      // Equipment rows (trays, freezer, estante…) import their count when the
+      // catalog holds that item as equipment; otherwise they are skipped
+      // quietly, as before equipment existed, rather than reported unknown.
+      if (isIgnoredLabel(productName) && res.kind !== 'matched') continue;
       if (res.kind === 'ambiguous') {
         ambiguous.push(res.reason);
         ambiguousLabels.push(productName);
