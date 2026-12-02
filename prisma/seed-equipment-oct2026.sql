@@ -20,8 +20,8 @@
 --     row autofill writes — so every day since has it. Existing rows are left
 --     alone.
 --
--- NOTE: seed-inventory-oct2026.sql checks for exactly 1700 C2 rows on its
--- days. After this file there are 1760, so re-running that file alone will
+-- NOTE: seed-inventory-oct2026.sql checks for exactly 1710 C2 rows on its
+-- days. After this file there are 1810, so re-running that file alone will
 -- fail its check; run this one again after it.
 -- ---------------------------------------------------------------------------
 
