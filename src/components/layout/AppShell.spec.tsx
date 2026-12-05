@@ -7,7 +7,7 @@ const push = vi.fn();
 
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname.current,
-  useRouter: () => ({ push, replace: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn() }),
 }));
 
 // PhoneTabBar has its own spec; here only its hand-off to the drawer matters.
