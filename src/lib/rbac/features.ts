@@ -206,6 +206,28 @@ export const FEATURES = [
         description: 'Remove an inventory row',
         minRole: 'INVENTORY',
       },
+      // Per-field rights on top of create/edit: who may type each count on the
+      // sheet, the phone and the XLSX import. Branch managers count leftover
+      // and reject; delivery comes from production orders and the office
+      // corrects it. Enforced by src/server/inventory/field-edit-rights.ts.
+      {
+        id: 'edit-delivery',
+        label: 'Edit delivery',
+        description: 'Type or correct the Delivery figure on the inventory sheet and import',
+        minRole: 'INVENTORY',
+      },
+      {
+        id: 'edit-leftover',
+        label: 'Edit leftover',
+        description: 'Type the Leftover count on the inventory sheet and import',
+        minRole: 'INVENTORY',
+      },
+      {
+        id: 'edit-reject',
+        label: 'Edit reject',
+        description: 'Type the Reject count on the inventory sheet and import',
+        minRole: 'INVENTORY',
+      },
       {
         id: 'recascade',
         label: 'Recascade',
@@ -1040,6 +1062,9 @@ export const ROLE_DEFAULTS: Record<RoleName, readonly PermissionKey[]> = {
     'inventory-history:recascade',
     'inventory-history:gaps',
     'inventory-history:revenue',
+    'inventory-history:edit-delivery',
+    'inventory-history:edit-leftover',
+    'inventory-history:edit-reject',
     'inventory-adjustments',
     'inventory-adjustments:create',
     'inventory-adjustments:transfer',
@@ -1061,6 +1086,9 @@ export const ROLE_DEFAULTS: Record<RoleName, readonly PermissionKey[]> = {
     'inventory-history',
     'inventory-history:create',
     'inventory-history:edit',
+    // Leftover and reject only: delivery comes from production orders.
+    'inventory-history:edit-leftover',
+    'inventory-history:edit-reject',
     'inventory-adjustments',
     'inventory-adjustments:create',
     'inventory-adjustments:transfer',
@@ -1210,3 +1238,10 @@ export function navigationFor(
         .map(({ key, href, label }) => ({ key, href, label })),
     }));
 }
+
+/** The permission that lets a user type each count on the inventory sheet. */
+export const EDIT_FIELD_KEYS = {
+  delivery: 'inventory-history:edit-delivery',
+  leftover: 'inventory-history:edit-leftover',
+  reject: 'inventory-history:edit-reject',
+} as const satisfies Record<'delivery' | 'leftover' | 'reject', PermissionKey>;

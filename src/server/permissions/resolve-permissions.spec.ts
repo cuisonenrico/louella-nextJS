@@ -87,3 +87,25 @@ describe('resolvePermissions', () => {
     expect(resolvePermissions('INVENTORY', [], [])).toContain('dashboard');
   });
 });
+
+describe('per-field inventory edit keys', () => {
+  const D = 'inventory-history:edit-delivery';
+  const L = 'inventory-history:edit-leftover';
+  const R = 'inventory-history:edit-reject';
+
+  it('lets a manager type leftover and reject but not delivery', () => {
+    const p = resolvePermissions('MANAGER', [], []);
+    expect(p).toEqual(expect.arrayContaining([L, R]));
+    expect(p).not.toContain(D);
+  });
+
+  it('gives the kitchen (INVENTORY) and ADMIN all three', () => {
+    for (const role of ['INVENTORY', 'ADMIN'] as const) {
+      expect(resolvePermissions(role, [], [])).toEqual(expect.arrayContaining([D, L, R]));
+    }
+  });
+
+  it('lets an admin grant delivery to the manager role', () => {
+    expect(resolvePermissions('MANAGER', [{ k: D, e: true }], [])).toContain(D);
+  });
+});

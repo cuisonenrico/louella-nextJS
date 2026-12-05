@@ -2,6 +2,7 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '@prisma/client';
 import {
+  EDIT_FIELD_KEYS,
   PERMISSION_BY_KEY,
   PERMISSION_LIST,
   ROLE_DEFAULTS,
@@ -332,7 +333,14 @@ describe('action minRole mirrors the decorators', () => {
     // An action nobody enforces is a switch in the admin screen that does
     // nothing — worse than no switch, because it reads as a control.
     const wiredKeys = new Set(wired.map((w) => w.key));
-    const declared = PERMISSION_LIST.filter((p) => p.kind === 'action').map((p) => p.key);
+    // Per-field rights are checked inside the write, against the row as it
+    // stood, not by a decorator: a PATCH carrying an unchanged delivery is
+    // allowed. Pinned by src/server/inventory/field-edit-rights.spec.ts and
+    // inventory-field-rights.http.spec.ts.
+    const ENFORCED_IN_SERVICE = new Set<string>(Object.values(EDIT_FIELD_KEYS));
+    const declared = PERMISSION_LIST.filter(
+      (p) => p.kind === 'action' && !ENFORCED_IN_SERVICE.has(p.key),
+    ).map((p) => p.key);
     expect(declared.filter((k) => !wiredKeys.has(k))).toEqual([]);
   });
 });
