@@ -30,6 +30,8 @@ import type {
   MaterialPriceHistory,
   PaginatedResponse,
   DryRunResult,
+  InventoryComment,
+  InventoryCommentThread,
   PlannedYield,
   Product,
   ProductPriceHistory,
@@ -176,6 +178,11 @@ export const inventoryApi = {
   updateBulk: (data: InventoryBulkUpdateItem[], config?: { timeout?: number }) =>
     api.patch<InventoryBulkUpdateResult>('/inventory/bulk', data, config),
   delete: (id: number) => api.delete(`/inventory/${id}`),
+  // Comment threads on a row (managers flag, admins resolve).
+  comments: (id: number) => api.get<InventoryCommentThread>(`/inventory/${id}/comments`),
+  addComment: (id: number, body: string, idempotencyKey?: string) =>
+    api.post<InventoryComment>(`/inventory/${id}/comments`, { body }, idempotencyHeader(idempotencyKey)),
+  resolveComments: (id: number) => api.post<InventoryCommentThread>(`/inventory/${id}/comments/resolve`),
   summary: (startDate?: string, endDate?: string, branchId?: string) =>
     api.get<InventorySummaryData>('/inventory/summary', {
       params: { startDate, endDate, branchId },

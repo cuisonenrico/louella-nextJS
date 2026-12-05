@@ -134,6 +134,10 @@ const MATRIX: [string, Target, [string, string, string, string]][] = [
   // material stock-card dialog needs it, so gating the list broke that screen
   // for anyone holding `material-stock` without `suppliers`.
   ['supplier list (open)', { controller: SuppliersController, method: 'findAll' },      [A, A, A, A]],
+  // Row comments: reading follows the sheet; managers and the kitchen write; admins resolve.
+  ['row comments read',    { controller: InventoryController, method: 'listComments' },    [D, A, A, A]],
+  ['row comment write',    { controller: InventoryController, method: 'addComment' },      [D, A, A, A]],
+  ['row comments resolve', { controller: InventoryController, method: 'resolveComments' }, [D, D, D, A]],
   // Every sheet reads the column layout; only an admin changes it.
   ['sheet columns read',   { controller: InventorySheetSettingsController, method: 'get' },    [A, A, A, A]],
   ['sheet columns write',  { controller: InventorySheetSettingsController, method: 'update' }, [D, D, D, A]],

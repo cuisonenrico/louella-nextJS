@@ -9,6 +9,7 @@ import { createValidationPipe } from '../common/pipes/validation-pipe.factory';
 import { InventoryController } from './inventory.controller';
 import { InventoryService } from './inventory.service';
 import { InventoryWorkbookService } from './inventory-workbook.service';
+import { InventoryCommentsService } from './inventory-comments.service';
 
 /**
  * Per-field rights are judged in the service against the stored row, so the
@@ -28,6 +29,7 @@ async function bootAs(role: RoleName) {
     providers: [
       { provide: InventoryService, useValue: service },
       { provide: InventoryWorkbookService, useValue: {} },
+      { provide: InventoryCommentsService, useValue: {} },
       { provide: APP_GUARD, useClass: RolesGuard },
       { provide: APP_GUARD, useClass: FeatureGuard },
     ],
