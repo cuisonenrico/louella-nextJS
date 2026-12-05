@@ -1140,6 +1140,8 @@ export interface CashDayView {
   vale: CashValeLine[];
   /** Products on the sheet whose leftover nobody has counted: their sales are not in yet. */
   uncountedProducts: number;
+  /** Products with an open comment thread: a warning, never a block. */
+  openComments: number;
   totals: CashDayTotals;
 }
 
@@ -1148,6 +1150,7 @@ export interface CashSummaryRow {
   branchName: string;
   date: string;
   status: 'OPEN' | 'VERIFIED';
+  openComments: number;
   totals: CashDayTotals;
 }
 

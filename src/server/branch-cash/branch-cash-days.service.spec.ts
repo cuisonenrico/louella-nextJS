@@ -16,6 +16,8 @@ function fakeDb() {
       update: jest.fn().mockImplementation(({ data }) => ({ id: 70, ...data })),
     },
     employee: { findMany: jest.fn().mockResolvedValue([]) },
+    // Rows with comments: their latest comment and when they were last resolved.
+    inventory: { findMany: jest.fn().mockResolvedValue([]) },
     user: { findUnique: jest.fn().mockResolvedValue({ email: 'admin@louella.ph' }) },
     auditEvent: { createMany: jest.fn() },
   };
@@ -216,5 +218,44 @@ describe('BranchCashDaysService.employeesFor', () => {
       hiredOn: { lte: at('2026-10-01') },
       OR: [{ separatedOn: null }, { separatedOn: { gte: at('2026-10-01') } }],
     });
+  });
+});
+
+describe('open inventory comments on a branch-day', () => {
+  const commented = (branchId: number, date: string, latest: string, resolved: string | null) => ({
+    branchId,
+    date: at(date),
+    commentsResolvedAt: resolved ? new Date(resolved) : null,
+    comments: [{ createdAt: new Date(latest) }],
+  });
+
+  it('counts the products with an unresolved thread on the day', async () => {
+    const { db, service } = fakeDb();
+    db.inventory.findMany.mockResolvedValue([
+      commented(3, '2026-10-01', '2026-10-01T05:00:00Z', null),
+      commented(3, '2026-10-01', '2026-10-01T05:00:00Z', '2026-10-01T06:00:00Z'), // resolved after
+    ]);
+    const view = await service.getDay(3, '2026-10-01');
+    expect(view.openComments).toBe(1);
+    expect(db.inventory.findMany.mock.calls[0][0].where).toMatchObject({ branchId: { in: [3] }, deletedAt: null });
+  });
+
+  it('still verifies a day with open comments: they only warn', async () => {
+    const { db, service } = fakeDb();
+    db.branchCashDay.findUnique.mockResolvedValue({ id: 70, status: 'OPEN', actualCash: 11050 });
+    db.inventory.findMany.mockResolvedValue([commented(3, '2026-10-01', '2026-10-01T05:00:00Z', null)]);
+    await expect(service.verify(3, '2026-10-01', 1)).resolves.toBeDefined();
+  });
+
+  it('puts the count on each summary row', async () => {
+    const { db, sales, service } = fakeDb();
+    db.branch.findMany.mockResolvedValue([{ id: 1, name: 'Main' }]);
+    sales.getDailySummaries.mockResolvedValue([{ branchId: 1, dailySummary: [{ date: '2026-10-01', totalSales: 1000 }] }]);
+    db.inventory.findMany.mockResolvedValue([
+      commented(1, '2026-10-01', '2026-10-01T05:00:00Z', null),
+      commented(1, '2026-10-01', '2026-10-01T07:00:00Z', '2026-10-01T06:00:00Z'), // reopened
+    ]);
+    const summary = await service.summary({ from: '2026-10-01', to: '2026-10-07' });
+    expect(summary.rows[0].openComments).toBe(2);
   });
 });

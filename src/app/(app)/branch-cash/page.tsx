@@ -124,9 +124,12 @@ export default function CashReportsPage() {
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-medium">{r.branchName}</span>
-                    <Badge variant={r.status === 'VERIFIED' ? 'default' : 'outline'}>
-                      {r.status === 'VERIFIED' ? 'Verified' : 'Open'}
-                    </Badge>
+                    <span className="flex items-center gap-1">
+                      <CommentsBadge n={r.openComments} />
+                      <Badge variant={r.status === 'VERIFIED' ? 'default' : 'outline'}>
+                        {r.status === 'VERIFIED' ? 'Verified' : 'Open'}
+                      </Badge>
+                    </span>
                   </div>
                   <div className="text-xs text-muted-foreground">{dayjs(r.date).format('ddd, MMM D')}</div>
                   <div className="mt-1 flex justify-between text-sm">
@@ -168,9 +171,12 @@ export default function CashReportsPage() {
                     </TableCell>
                     <TableCell className={STATE_CLASS[r.totals.state]}>{stateLabel(r.totals)}</TableCell>
                     <TableCell>
-                      <Badge variant={r.status === 'VERIFIED' ? 'default' : 'outline'}>
-                        {r.status === 'VERIFIED' ? 'Verified' : 'Open'}
-                      </Badge>
+                      <span className="flex items-center gap-1">
+                        <Badge variant={r.status === 'VERIFIED' ? 'default' : 'outline'}>
+                          {r.status === 'VERIFIED' ? 'Verified' : 'Open'}
+                        </Badge>
+                        <CommentsBadge n={r.openComments} />
+                      </span>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -204,5 +210,15 @@ export default function CashReportsPage() {
 
       {canManageCategories ? <CategoriesDialog open={categoriesOpen} onOpenChange={setCategoriesOpen} /> : null}
     </div>
+  );
+}
+
+/** Open inventory comments on a branch-day: a warning for the reviewer. */
+function CommentsBadge({ n }: { n: number }) {
+  if (!n) return null;
+  return (
+    <Badge variant="outline" className="border-amber-400 text-amber-800 dark:text-amber-300">
+      {n} {n === 1 ? 'comment' : 'comments'}
+    </Badge>
   );
 }

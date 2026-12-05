@@ -28,8 +28,8 @@ describe('Cash Reports page', () => {
     branchCashApi.summary.mockResolvedValue({
       data: {
         rows: [
-          { branchId: 2, branchName: 'Cubao', date: '2026-10-02', status: 'OPEN', totals: totals({ actualCash: null, overShort: null, state: 'NOT_COUNTED' }) },
-          { branchId: 1, branchName: 'Main', date: '2026-10-01', status: 'VERIFIED', totals: totals() },
+          { branchId: 2, branchName: 'Cubao', date: '2026-10-02', status: 'OPEN', openComments: 2, totals: totals({ actualCash: null, overShort: null, state: 'NOT_COUNTED' }) },
+          { branchId: 1, branchName: 'Main', date: '2026-10-01', status: 'VERIFIED', openComments: 0, totals: totals() },
         ],
         totals: { sales: 2000, expenses: 0, vale: 0, expected: 2000, actualCash: 990, overShort: -10, days: 2, unverifiedDays: 1, notCountedDays: 1 },
       },
@@ -55,5 +55,11 @@ describe('Cash Reports page', () => {
     await screen.findAllByText('Cubao');
     expect(screen.queryByLabelText('Branch')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Categories' })).toBeNull();
+  });
+
+  it('flags branch-days with open inventory comments, and only those', async () => {
+    renderWithQuery(<CashReportsPage />);
+    expect((await screen.findAllByText('2 comments')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/0 comment/)).toBeNull();
   });
 });
