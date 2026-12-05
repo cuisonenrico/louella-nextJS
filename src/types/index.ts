@@ -488,6 +488,15 @@ export interface DryRunResult {
   };
   sheets: DryRunSheet[];
   unknownProducts: UnknownProduct[];
+  // Counts this user may not change (inventory-history:edit-*): a branch
+  // manager's delivery that differs from the stored day, for instance.
+  fieldRightsViolations?: FieldRightsViolation[];
+}
+
+export interface FieldRightsViolation {
+  sheetDate: string;
+  product: string;
+  field: 'delivery' | 'leftover' | 'reject';
 }
 
 // The operator's decision for one unknown label: create it as a product of
