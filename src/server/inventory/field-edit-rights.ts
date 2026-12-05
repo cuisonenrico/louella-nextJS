@@ -9,9 +9,9 @@ import { EDIT_FIELD_KEYS, hasPermission } from '@/lib/rbac/features';
  * managers count leftover and reject; delivery comes from production orders
  * and the office corrects it.
  *
- * Only a *change* is refused, judged against the row as it stood inside the
- * writer's transaction, so a client that resends a whole row (the sheet, the
- * phone queue) still saves the fields it is allowed to. Production-order
+ * Only a *change* is refused, judged against the row the writer read for its
+ * write, so a request that carries an unchanged value alongside a field it may
+ * edit still saves. Production-order
  * finalize and autofill are not user edits and do not come through here.
  */
 export type EditableField = keyof typeof EDIT_FIELD_KEYS;
@@ -39,10 +39,10 @@ export interface StoredCounts {
 }
 
 function changes(field: EditableField, value: number, stored: StoredCounts | undefined): boolean {
+  // An entered leftover is a count even when it is 0: writing it sets
+  // leftoverCountedAt, on a new row as on an uncounted one.
+  if (field === 'leftover' && (!stored || stored.leftoverCountedAt === null)) return true;
   if (!stored) return value !== 0;
-  // An entered leftover is a count even when it matches the placeholder 0:
-  // writing it sets leftoverCountedAt.
-  if (field === 'leftover' && stored.leftoverCountedAt === null) return true;
   return value !== stored[field];
 }
 

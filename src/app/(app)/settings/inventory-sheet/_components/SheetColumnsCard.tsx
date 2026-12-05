@@ -48,9 +48,10 @@ function SheetColumnsForm({ data }: { data: InventorySheetSettings }) {
       <CardHeader>
         <CardTitle>Inventory sheet columns</CardTitle>
         <CardDescription>
-          Choose which columns everyone sees on the inventory sheet, on desktop and phone. Hiding a column changes
-          no figure. Product, Delivery, Leftover and Reject are always shown; who may type each count is set in
-          Settings → Permissions (Edit delivery, Edit leftover, Edit reject).
+          Choose which columns everyone sees on the inventory sheet. Hiding a column changes no figure. On phones,
+          only Stock ₱, Sold and Revenue follow this setting. Product, Delivery, Leftover and Reject are always
+          shown; who may type each count is set in Settings → Permissions (Edit delivery, Edit leftover, Edit
+          reject).
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">

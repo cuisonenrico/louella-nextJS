@@ -229,7 +229,7 @@ test.describe('inventory sheet @stress', () => {
     const refused = await manager.raw('PATCH', '/inventory/bulk', [{ id: created.id, delivery: 11 }], { branchId: world.branch.id });
     expect(refused.status()).toBe(403);
     expect(await refused.text()).toContain('You cannot change Delivery');
-    // Resending the unchanged delivery with a count is fine (the phone and sheet do this).
+    // A request that carries the unchanged delivery with a count is fine: only a change is refused.
     const ok = await manager.raw('PATCH', '/inventory/bulk', [{ id: created.id, delivery: 10, leftover: 4 }], { branchId: world.branch.id });
     expect(ok.status()).toBe(200);
     await page.context().close();

@@ -235,8 +235,9 @@ Spec: `docs/superpowers/specs/2026-12-05-inventory-sheet-columns-design.md`.
 - **Which columns show** is one app-wide setting, `InventorySheetSettings`
   (Settings → Inventory Sheet, admin). Product, Delivery, Leftover and Reject
   are always shown. Header, rows and subtotal render from
-  `visibleSheetColumns` (`src/lib/inventory/sheetColumns.ts`); the phone drops
-  the same figures. Its e2e runs in the serial `global-settings` project.
+  `visibleSheetColumns` (`src/lib/inventory/sheetColumns.ts`); the phone
+  follows only Stock ₱, Sold and Revenue. Its e2e runs in the serial
+  `global-settings` project.
 
 ### Known serverless trade-offs
 

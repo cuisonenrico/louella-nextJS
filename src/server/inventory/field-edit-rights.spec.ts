@@ -41,6 +41,11 @@ describe('deniedFields', () => {
     expect(deniedFields({ productId: 1, date: day, leftover: 0 }, stored(), noLeftover)).toEqual(['leftover']);
   });
 
+  it('treats a leftover of 0 on a new row as a change, since writing it counts the day', () => {
+    const noLeftover = MGR.filter((k) => k !== 'inventory-history:edit-leftover');
+    expect(deniedFields({ productId: 1, date: day, leftover: 0 }, undefined, noLeftover)).toEqual(['leftover']);
+  });
+
   it('ignores an unchanged leftover on a counted row', () => {
     const noLeftover = MGR.filter((k) => k !== 'inventory-history:edit-leftover');
     expect(

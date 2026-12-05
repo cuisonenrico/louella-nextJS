@@ -39,4 +39,9 @@ describe('SheetColumnsCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save columns' }));
     expect(api.update).toHaveBeenCalledWith(['stockPeso', 'revenue']);
   });
+
+  it('says exactly which columns the phone follows', async () => {
+    renderWithQuery(<SheetColumnsCard />);
+    expect(await screen.findByText(/On phones, only Stock ₱, Sold and Revenue follow this setting/)).toBeInTheDocument();
+  });
 });
