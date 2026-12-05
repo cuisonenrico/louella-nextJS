@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
 import { renderWithQuery } from '@/test/renderWithQuery';
 
 const auth = { permissions: [] as string[] };
@@ -82,5 +83,46 @@ describe('CommentThread', () => {
     renderWithQuery(<CommentThread inventoryId={9} />);
     expect(await screen.findByText(/Resolved by admin@louella\.ph/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mark resolved' })).toBeNull();
+  });
+
+  it('resends a failed post with the same key, so a lost answer cannot post it twice', async () => {
+    inventoryApi.addComment.mockRejectedValueOnce(new Error('Network Error'));
+    renderWithQuery(<CommentThread inventoryId={9} />);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'New comment' }), 'Short by 4');
+    await userEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post comment' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    await waitFor(() => expect(inventoryApi.addComment).toHaveBeenCalledTimes(2));
+    const [first, second] = inventoryApi.addComment.mock.calls;
+    expect(second[2]).toBe(first[2]);
+  });
+
+  it('uses a new key for the next comment once one has posted', async () => {
+    renderWithQuery(<CommentThread inventoryId={9} />);
+    const box = await screen.findByRole('textbox', { name: 'New comment' });
+    await userEvent.type(box, 'First');
+    await userEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    await waitFor(() => expect(box).toHaveValue(''));
+    await userEvent.type(box, 'Second');
+    await userEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    await waitFor(() => expect(inventoryApi.addComment).toHaveBeenCalledTimes(2));
+    const [first, second] = inventoryApi.addComment.mock.calls;
+    expect(second[2]).not.toBe(first[2]);
+  });
+
+  it('tries the post even with no signal, so it fails visibly instead of waiting', async () => {
+    renderWithQuery(<CommentThread inventoryId={9} />);
+    const box = await screen.findByRole('textbox', { name: 'New comment' });
+    await userEvent.type(box, 'Short by 4');
+    onlineManager.setOnline(false);
+    inventoryApi.addComment.mockRejectedValueOnce(new Error('Network Error'));
+    try {
+      await userEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+      await waitFor(() => expect(inventoryApi.addComment).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Post comment' })).toBeEnabled());
+      expect(box).toHaveValue('Short by 4');
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

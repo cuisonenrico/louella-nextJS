@@ -85,9 +85,11 @@ export class InventoryCommentsService {
       if (!isThreadOpen(latest?.createdAt ?? null, before.commentsResolvedAt)) {
         throw new ConflictException('There are no open comments on this row.');
       }
+      // Up to the newest comment read here, not "now": one posted while the
+      // admin was reading (or racing this transaction) stays open.
       const after = await tx.inventory.update({
         where: { id: inventoryId },
-        data: { commentsResolvedAt: new Date(), commentsResolvedById: userId },
+        data: { commentsResolvedAt: latest!.createdAt, commentsResolvedById: userId },
       });
       await recordChanges(tx, [{ entity: 'Inventory', entityId: inventoryId, before, after }], userId);
       return this.thread(tx, after);

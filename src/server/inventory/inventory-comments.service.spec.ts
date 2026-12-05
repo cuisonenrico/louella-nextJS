@@ -67,6 +67,12 @@ describe('InventoryCommentsService', () => {
     expect(prisma.auditEvent.createMany).toHaveBeenCalled();
   });
 
+  it('resolves up to the newest comment it read, so a later one stays open', async () => {
+    await service.create(9, 'short', 7, 3);
+    await service.resolve(9, 1);
+    expect(prisma.inventory.update.mock.calls[0][0].data.commentsResolvedAt).toEqual(t(5));
+  });
+
   it('refuses to resolve when nothing is open', async () => {
     await expect(service.resolve(9, 1)).rejects.toThrow(ConflictException);
   });

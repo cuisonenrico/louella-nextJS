@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import QueryError from '@/components/QueryError';
 import { COMMENT_MAX_LENGTH } from '@/lib/inventory/comments';
 import { useCan } from '@/lib/rbac/useHasFeature';
+import { useIdempotencyKey } from '@/lib/useIdempotencyKey';
 import { useInventoryComments } from './useInventoryComments';
 
 /**
@@ -20,6 +21,9 @@ export default function CommentThread({ inventoryId }: { inventoryId: number }) 
   const canResolve = useCan('inventory-history:resolve-comments');
   const { thread, add, resolve } = useInventoryComments(inventoryId);
   const [text, setText] = useState('');
+  // One key per comment: kept across resends of the same text, renewed once it
+  // posts or the text changes (a different comment is a different intent).
+  const [key, renewKey] = useIdempotencyKey();
   const body = text.trim();
 
   if (thread.isError) return <QueryError error={thread.error} onRetry={() => thread.refetch()} />;
@@ -63,13 +67,26 @@ export default function CommentThread({ inventoryId }: { inventoryId: number }) 
             value={text}
             maxLength={COMMENT_MAX_LENGTH}
             placeholder="What should the admin check? e.g. only 20 arrived, not 24"
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              renewKey();
+            }}
           />
           <Button
             size="sm"
             className="self-end"
             disabled={!body || add.isPending}
-            onClick={() => add.mutate(body, { onSuccess: () => setText('') })}
+            onClick={() =>
+              add.mutate(
+                { body, key },
+                {
+                  onSuccess: () => {
+                    setText('');
+                    renewKey();
+                  },
+                },
+              )
+            }
           >
             Post comment
           </Button>
