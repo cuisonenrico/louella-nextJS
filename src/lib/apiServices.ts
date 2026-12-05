@@ -30,6 +30,8 @@ import type {
   MaterialPriceHistory,
   PaginatedResponse,
   DryRunResult,
+  InventoryComment,
+  InventoryCommentThread,
   PlannedYield,
   Product,
   ProductPriceHistory,
@@ -51,6 +53,7 @@ import type {
   User,
   RejectionByProductItem,
 } from '@/types';
+import type { SheetColumnId } from '@/lib/inventory/sheetColumns';
 
 // ─── Auth ────────────────────────────────────────────────────────
 export const authApi = {
@@ -175,6 +178,11 @@ export const inventoryApi = {
   updateBulk: (data: InventoryBulkUpdateItem[], config?: { timeout?: number }) =>
     api.patch<InventoryBulkUpdateResult>('/inventory/bulk', data, config),
   delete: (id: number) => api.delete(`/inventory/${id}`),
+  // Comment threads on a row (managers flag, admins resolve).
+  comments: (id: number) => api.get<InventoryCommentThread>(`/inventory/${id}/comments`),
+  addComment: (id: number, body: string, idempotencyKey?: string) =>
+    api.post<InventoryComment>(`/inventory/${id}/comments`, { body }, idempotencyHeader(idempotencyKey)),
+  resolveComments: (id: number) => api.post<InventoryCommentThread>(`/inventory/${id}/comments/resolve`),
   summary: (startDate?: string, endDate?: string, branchId?: string) =>
     api.get<InventorySummaryData>('/inventory/summary', {
       params: { startDate, endDate, branchId },
@@ -667,4 +675,15 @@ export const landingApi = {
       contentType,
       size,
     }),
+};
+
+// Which inventory sheet columns everyone sees (Settings → Inventory sheet).
+export interface InventorySheetSettings {
+  hiddenColumns: SheetColumnId[];
+  updatedAt: string | null;
+}
+export const inventorySheetSettingsApi = {
+  get: () => api.get<InventorySheetSettings>('/inventory-sheet-settings'),
+  update: (hiddenColumns: SheetColumnId[]) =>
+    api.put<InventorySheetSettings>('/inventory-sheet-settings', { hiddenColumns }),
 };

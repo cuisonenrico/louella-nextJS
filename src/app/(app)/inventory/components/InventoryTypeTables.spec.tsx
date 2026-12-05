@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Inventory, Product, ProductType } from '@/types';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import InventoryTypeTables from './InventoryTypeTables';
+import { SHEET_COLUMNS, type SheetColumnId } from '@/lib/inventory/sheetColumns';
 
 const product = { id: 1, name: 'Pandesal', type: 'BREAD', price: 4, sortOrder: 0, isActive: true } as Product;
 const row: Inventory = {
@@ -11,7 +12,14 @@ const row: Inventory = {
   leftoverCountedAt: '2026-10-16T10:00:00Z',
 };
 
-function renderTables(opts: { isRange?: boolean; showRevenue: boolean }) {
+function renderTables(opts: {
+  isRange?: boolean;
+  showRevenue: boolean;
+  isEditable?: boolean;
+  editableFields?: ReadonlySet<'delivery' | 'leftover' | 'reject'>;
+  hidden?: SheetColumnId[];
+  hasBranchFilter?: boolean;
+}) {
   render(
     <TooltipProvider>
       <InventoryTypeTables
@@ -19,8 +27,10 @@ function renderTables(opts: { isRange?: boolean; showRevenue: boolean }) {
         productById={new Map([[1, product]])}
         pendingUpdates={new Map()}
         isRange={opts.isRange ?? false}
-        isEditable={false}
-        hasBranchFilter
+        isEditable={opts.isEditable ?? false}
+        editableFields={opts.editableFields ?? new Set(['delivery', 'leftover', 'reject'])}
+        hiddenColumns={new Set(opts.hidden ?? [])}
+        hasBranchFilter={opts.hasBranchFilter ?? true}
         canAdjust={false}
         showRevenue={opts.showRevenue}
         onAdjustmentsOpen={vi.fn()}
@@ -86,5 +96,69 @@ describe('InventoryTypeTables columns', () => {
     renderTables({ showRevenue: false });
     const subtotal = screen.getByRole('row', { name: /Bread subtotal/ });
     expect(within(subtotal).queryByText('₱136')).toBeNull();
+  });
+
+  it('shows a count the user may not type as plain text, and the others as inputs', () => {
+    renderTables({ showRevenue: false, isEditable: true, editableFields: new Set(['leftover', 'reject']) });
+    expect(document.getElementById('inventory-input-9-delivery')).toBeNull();
+    expect(document.getElementById('inventory-input-9-leftover')).not.toBeNull();
+    expect(document.getElementById('inventory-input-9-reject')).not.toBeNull();
+    const cells = within(screen.getByRole('row', { name: /Pandesal/ })).getAllByRole('cell');
+    expect(cells[2].textContent?.trim()).toBe('30');
+  });
+
+  it('leaves out the columns an admin hid', () => {
+    const headers = renderTables({ showRevenue: true, hidden: ['stockPeso', 'deliveryPeso', 'revenue'] });
+    expect(headers).toEqual([
+      'Product', 'Prev. Leftover', 'Delivery', 'Adjustments', 'Total Stock',
+      'Leftover', 'Leftover ₱', 'Reject', 'Reject ₱', 'Sold',
+    ]);
+  });
+
+  it('never hides Product, Delivery, Leftover or Reject', () => {
+    const headers = renderTables({ showRevenue: true, hidden: [...SHEET_COLUMNS] });
+    expect(headers).toEqual(['Product', 'Delivery', 'Leftover', 'Reject']);
+  });
+
+  const width = (row: HTMLElement) =>
+    within(row).getAllByRole('cell').reduce((n, c) => n + Number(c.getAttribute('colspan') ?? 1), 0);
+
+  it.each([
+    ['day, branch, all shown', { isRange: false, hasBranchFilter: true, hidden: [] }],
+    ['day, branch, some hidden', { isRange: false, hasBranchFilter: true, hidden: ['totalStock', 'leftoverPeso', 'sold'] }],
+    ['day, all branches', { isRange: false, hasBranchFilter: false, hidden: ['prevLeftover'] }],
+    ['range', { isRange: true, hasBranchFilter: true, hidden: ['adjustments'] }],
+    ['everything hidden', { isRange: false, hasBranchFilter: true, hidden: [...SHEET_COLUMNS] }],
+  ] as const)('keeps rows and subtotal as wide as the header (%s)', (_label, opts) => {
+    const headers = renderTables({ showRevenue: true, ...opts, hidden: [...opts.hidden] });
+    expect(width(screen.getByRole('row', { name: /Pandesal/ }))).toBe(headers.length);
+    expect(width(screen.getByRole('row', { name: /Bread subtotal/ }))).toBe(headers.length);
+  });
+
+  it('puts a comment button on each row, marked when a thread is open', () => {
+    row.commentCount = 2;
+    row.openComments = true;
+    try {
+      renderTables({ showRevenue: false });
+      expect(screen.getByRole('button', { name: 'Comments (2), open' })).toBeInTheDocument();
+    } finally {
+      row.commentCount = undefined;
+      row.openComments = undefined;
+    }
+  });
+
+  it('still offers a comment button on a row with none yet', () => {
+    row.commentCount = 0;
+    try {
+      renderTables({ showRevenue: false });
+      expect(screen.getByRole('button', { name: 'Comments (0)' })).toBeInTheDocument();
+    } finally {
+      row.commentCount = undefined;
+    }
+  });
+
+  it('shows no comment button where the view carries no counts (ranges, all branches)', () => {
+    renderTables({ showRevenue: false });
+    expect(screen.queryByRole('button', { name: /^Comments/ })).toBeNull();
   });
 });

@@ -112,6 +112,13 @@ export default function CashReconciliation({
         </p>
       ) : null}
 
+      {day.openComments > 0 ? (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
+          {day.openComments} {day.openComments === 1 ? 'product has' : 'products have'} open comments from the
+          branch. Read them on the inventory sheet (the comment button beside each product) before verifying.
+        </p>
+      ) : null}
+
       {canVerify ? (
         verified ? (
           <Button size="sm" variant="outline" onClick={onReopen} disabled={busy}>Reopen</Button>

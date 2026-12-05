@@ -116,6 +116,7 @@ export default function InventoryPhone({ day }: { day: InventoryDay }) {
           rowsByType={day.rowsByType}
           productById={day.productById}
           figures={figures}
+          hiddenColumns={day.hiddenColumns}
           onOpen={(inv) => open(inv.id)}
         />
       )}
@@ -139,6 +140,8 @@ export default function InventoryPhone({ day }: { day: InventoryDay }) {
           ordered={ordered.get(openInv.productId)}
           position={{ n: openIndex + 1, of: ordering.length }}
           editable={day.canEditInventory}
+          editableFields={day.editableFields}
+          hiddenColumns={day.hiddenColumns}
           canSeeRevenue={day.canSeeRevenue}
           onAdjust={canAdjust ? () => setAdjusting(true) : undefined}
           onClose={() => open(null)}

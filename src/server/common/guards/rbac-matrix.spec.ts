@@ -2,6 +2,7 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '@prisma/client';
 import {
+  EDIT_FIELD_KEYS,
   PERMISSION_BY_KEY,
   PERMISSION_LIST,
   ROLE_DEFAULTS,
@@ -39,6 +40,7 @@ import { CompaniesController } from '../../employees/companies.controller';
 import { PayrollController } from '../../payroll/payroll.controller';
 import { HolidaysController } from '../../payroll/holidays.controller';
 import { BranchCashController } from '../../branch-cash/branch-cash.controller';
+import { InventorySheetSettingsController } from '../../inventory-sheet-settings/inventory-sheet-settings.controller';
 import { LandingAdminController, LandingPublicController } from '../../landing/landing.controller';
 
 const reflector = new Reflector();
@@ -132,6 +134,13 @@ const MATRIX: [string, Target, [string, string, string, string]][] = [
   // material stock-card dialog needs it, so gating the list broke that screen
   // for anyone holding `material-stock` without `suppliers`.
   ['supplier list (open)', { controller: SuppliersController, method: 'findAll' },      [A, A, A, A]],
+  // Row comments: reading follows the sheet; managers and the kitchen write; admins resolve.
+  ['row comments read',    { controller: InventoryController, method: 'listComments' },    [D, A, A, A]],
+  ['row comment write',    { controller: InventoryController, method: 'addComment' },      [D, A, A, A]],
+  ['row comments resolve', { controller: InventoryController, method: 'resolveComments' }, [D, D, D, A]],
+  // Every sheet reads the column layout; only an admin changes it.
+  ['sheet columns read',   { controller: InventorySheetSettingsController, method: 'get' },    [A, A, A, A]],
+  ['sheet columns write',  { controller: InventorySheetSettingsController, method: 'update' }, [D, D, D, A]],
   // low-stock also accepts the mobile key, so the mobile screen can be granted
   // to a role without handing over the whole materials catalog. No default role
   // exercises that today — MANAGER and ADMIN hold both keys — but the ANY
@@ -234,6 +243,8 @@ describe('RBAC role x endpoint matrix', () => {
       'material list (open)',
       'supplier list (open)',
       'landing (public)',
+      // A list of hidden column ids: layout, not data.
+      'sheet columns read',
     ]);
 
     it.each(MATRIX)('%s', (label, target) => {
@@ -332,7 +343,14 @@ describe('action minRole mirrors the decorators', () => {
     // An action nobody enforces is a switch in the admin screen that does
     // nothing — worse than no switch, because it reads as a control.
     const wiredKeys = new Set(wired.map((w) => w.key));
-    const declared = PERMISSION_LIST.filter((p) => p.kind === 'action').map((p) => p.key);
+    // Per-field rights are checked inside the write, against the row as it
+    // stood, not by a decorator: a PATCH carrying an unchanged delivery is
+    // allowed. Pinned by src/server/inventory/field-edit-rights.spec.ts and
+    // inventory-field-rights.http.spec.ts.
+    const ENFORCED_IN_SERVICE = new Set<string>(Object.values(EDIT_FIELD_KEYS));
+    const declared = PERMISSION_LIST.filter(
+      (p) => p.kind === 'action' && !ENFORCED_IN_SERVICE.has(p.key),
+    ).map((p) => p.key);
     expect(declared.filter((k) => !wiredKeys.has(k))).toEqual([]);
   });
 });

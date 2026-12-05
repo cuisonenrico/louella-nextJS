@@ -1,6 +1,7 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { InventoryService } from './inventory.service';
 import { FakeStockDb, day } from '../common/testing/fake-stock-db';
+import { ROLE_DEFAULTS } from '@/lib/rbac/features';
 
 /**
  * Carry-forward, tested on outcomes: after each write, every day must open on
@@ -277,6 +278,71 @@ describe('InventoryService — opening stock follows the previous close', () => 
 
       expect(isCounted(created.id)).toBe(false);
       expect(chain().at(-1)).toEqual({ date: '2026-09-18', opening: 15, leftover: 15 });
+    });
+  });
+
+  describe('per-field edit rights (a branch manager)', () => {
+    const MGR = ROLE_DEFAULTS.MANAGER;
+    const ADMIN = ROLE_DEFAULTS.ADMIN;
+    const stored = (id: number) => db.tables.inventory.find((r) => r.id === id)!;
+
+    it('saves a leftover when the sheet resends the unchanged delivery', async () => {
+      const { tue } = seedWeek();
+
+      await service.updateBulk([{ id: tue.id, delivery: 40, leftover: 12 }], undefined, 1, MGR);
+
+      expect(stored(tue.id).leftover).toBe(12);
+    });
+
+    it('refuses a changed delivery and writes nothing in the batch', async () => {
+      const { mon, tue } = seedWeek();
+
+      await expect(
+        service.updateBulk(
+          [
+            { id: mon.id, leftover: 18 },
+            { id: tue.id, delivery: 45 },
+          ],
+          undefined,
+          1,
+          MGR,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(stored(mon.id).leftover).toBe(20);
+      expect(stored(tue.id).delivery).toBe(40);
+    });
+
+    it('refuses a changed delivery through the single-row PATCH', async () => {
+      const { tue } = seedWeek();
+
+      await expect(service.update(tue.id, { delivery: 41 }, undefined, 1, MGR)).rejects.toThrow(
+        'You cannot change Delivery',
+      );
+    });
+
+    it('lets an admin correct delivery', async () => {
+      const { tue } = seedWeek();
+
+      await service.update(tue.id, { delivery: 41 }, undefined, 1, ADMIN);
+
+      expect(stored(tue.id).delivery).toBe(41);
+    });
+
+    it('lets a manager Initialize a day with delivery 0 but not enter a delivery', async () => {
+      seedWeek();
+
+      await service.createBulk(
+        [{ branchId: B, productId: P, date: '2026-09-18', quantity: 0, delivery: 0, reject: 0 }],
+        1,
+        MGR,
+      );
+      await expect(
+        service.create(
+          { branchId: B, productId: P, date: '2026-09-19', quantity: 0, delivery: 5, reject: 0 },
+          1,
+          MGR,
+        ),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 

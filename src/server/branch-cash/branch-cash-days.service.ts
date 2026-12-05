@@ -8,6 +8,7 @@ import { MAX_REPORT_RANGE_DAYS, assertDateRange, toUtcDay } from '../common/util
 import { day } from '../payroll/payroll-lock.util';
 import { computeCashDay, type CashDayTotals, type CashSnapshot } from './compute-cash-day';
 import { lockCashDay } from './branch-cash-lock.util';
+import { isThreadOpen } from '@/lib/inventory/comments';
 
 type Db = Prisma.TransactionClient | PrismaService;
 type Status = 'OPEN' | 'VERIFIED';
@@ -23,6 +24,8 @@ export interface CashDayView {
   vale: { id: number; employee: { id: number; name: string }; amount: number; note: string | null }[];
   /** Products on the sheet whose leftover nobody has counted: their sales are not in yet. */
   uncountedProducts: number;
+  /** Products whose comment thread is open: a warning for the reviewer, never a block. */
+  openComments: number;
   totals: CashDayTotals;
 }
 
@@ -31,6 +34,7 @@ export interface CashSummaryRow {
   branchName: string;
   date: string;
   status: Status;
+  openComments: number;
   totals: CashDayTotals;
 }
 
@@ -79,10 +83,11 @@ export class BranchCashDaysService {
   ) {}
 
   async getDay(branchId: number, date: string): Promise<CashDayView> {
-    const [{ sales, uncounted }, lines, cashDay] = await Promise.all([
+    const [{ sales, uncounted }, lines, cashDay, comments] = await Promise.all([
       this.salesOn(branchId, date),
       this.lines(this.prisma, branchId, date),
       this.prisma.branchCashDay.findUnique({ where: { branchId_date: { branchId, date: toUtcDay(date) } } }),
+      this.openCommentsByDay([branchId], toUtcDay(date), toUtcDay(date)),
     ]);
     const verifier = cashDay?.verifiedById
       ? await this.prisma.user.findUnique({ where: { id: cashDay.verifiedById }, select: { email: true } })
@@ -103,6 +108,7 @@ export class BranchCashDaysService {
         note: v.note,
       })),
       uncountedProducts: uncounted,
+      openComments: comments.get(`${branchId}|${date}`) ?? 0,
       totals: computeCashDay({
         sales,
         expenseAmounts: lines.expenses.map((e) => num(e.amount)),
@@ -127,11 +133,12 @@ export class BranchCashDaysService {
     const where = { branchId: { in: branchIds }, date: { gte, lte }, deletedAt: null };
     const amountSelect = { branchId: true, date: true, amount: true } as const;
 
-    const [expenses, vale, cashDays, salesByBranch] = await Promise.all([
+    const [expenses, vale, cashDays, salesByBranch, comments] = await Promise.all([
       this.prisma.branchExpense.findMany({ where, select: amountSelect }),
       this.prisma.branchVale.findMany({ where, select: amountSelect }),
       this.prisma.branchCashDay.findMany({ where: { branchId: { in: branchIds }, date: { gte, lte } } }),
       this.sales.getDailySummaries(branchIds, q.from, q.to),
+      this.openCommentsByDay(branchIds, gte, lte),
     ]);
 
     type Acc = { branchId: number; date: string; sales: number; expenses: number[]; vale: number[]; cashDay: BranchCashDay | null };
@@ -156,6 +163,7 @@ export class BranchCashDaysService {
       branchName: names.get(a.branchId) ?? '',
       date: a.date,
       status: a.cashDay?.status ?? 'OPEN',
+      openComments: comments.get(`${a.branchId}|${a.date}`) ?? 0,
       totals: computeCashDay({
         sales: a.sales,
         expenseAmounts: a.expenses,
@@ -257,6 +265,29 @@ export class BranchCashDaysService {
     return [...rows]
       .sort((a, b) => own(a) - own(b))
       .map((r) => ({ id: r.id, name: `${r.firstName} ${r.lastName}`, branchId: r.branchId }));
+  }
+
+  /**
+   * Open inventory comment threads per branch-day ("branchId|YYYY-MM-DD").
+   * Only rows that have comments are read, with their latest one.
+   */
+  private async openCommentsByDay(branchIds: number[], gte: Date, lte: Date): Promise<Map<string, number>> {
+    const rows = await this.prisma.inventory.findMany({
+      where: { branchId: { in: branchIds }, date: { gte, lte }, deletedAt: null, comments: { some: {} } },
+      select: {
+        branchId: true,
+        date: true,
+        commentsResolvedAt: true,
+        comments: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } },
+      },
+    });
+    const out = new Map<string, number>();
+    for (const r of rows) {
+      if (!isThreadOpen(r.comments[0]?.createdAt ?? null, r.commentsResolvedAt)) continue;
+      const key = `${r.branchId}|${day(r.date)}`;
+      out.set(key, (out.get(key) ?? 0) + 1);
+    }
+    return out;
   }
 
   private async salesOn(branchId: number, date: string): Promise<{ sales: number; uncounted: number }> {

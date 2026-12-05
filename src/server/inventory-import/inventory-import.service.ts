@@ -17,6 +17,13 @@ import {
 } from '../common/utils/stock-chain';
 import { recordChanges, type AuditEntry } from '../common/utils/audit.util';
 import {
+  assertFieldEditRights,
+  deniedFields,
+  type EditableField,
+  type FieldEditCandidate,
+  type StoredCounts,
+} from '../inventory/field-edit-rights';
+import {
   LabelResolver,
   type PriceHistoryMap,
   type ProductCandidate,
@@ -104,7 +111,22 @@ export interface DryRunResult {
   // Every unmatched label in the workbook, deduplicated and enriched so the
   // operator can create the missing products before importing.
   unknownProducts: UnknownProduct[];
+  // Counts this user may not change (inventory-history:edit-*), judged against
+  // the branch's stored days. Empty when allowed or in branch-independent mode.
+  fieldRightsViolations: FieldRightsViolation[];
 }
+
+export interface FieldRightsViolation {
+  sheetDate: string;
+  product: string;
+  field: EditableField;
+}
+
+type FieldRightItem = {
+  candidate: FieldEditCandidate;
+  stored?: StoredCounts;
+  productName?: string;
+};
 
 export interface SheetImportResult {
   sheetName: string;
@@ -643,6 +665,7 @@ export class InventoryImportService {
     sheetDate: Date,
     accumulator: Map<number, Counts>,
     userId?: number,
+    permissions?: readonly string[],
   ) {
     if (accumulator.size === 0) return;
     await this.prisma.$transaction(async (tx) => {
@@ -654,6 +677,18 @@ export class InventoryImportService {
         where: { branchId, date: sheetDate, productId: { in: [...accumulator.keys()] } },
       });
       const beforeByProduct = new Map(before.map((r) => [r.productId, r]));
+      if (permissions) {
+        assertFieldEditRights(
+          [...accumulator].map(([productId, counts]) => {
+            const prior = beforeByProduct.get(productId);
+            return {
+              candidate: { productId, date: sheetDate, ...counts },
+              stored: prior?.deletedAt ? undefined : prior,
+            };
+          }),
+          permissions,
+        );
+      }
       const audit: AuditEntry[] = [];
       for (const [productId, counts] of accumulator) {
         const prior = beforeByProduct.get(productId);
@@ -710,6 +745,57 @@ export class InventoryImportService {
     }, { timeout: 60_000, maxWait: 10_000 });
   }
 
+  /**
+   * Each sheet's counts paired with the day they would overwrite, for the
+   * per-field edit check (field-edit-rights.ts). One query for all sheets.
+   */
+  private async fieldRightItems(
+    branchId: number,
+    sheets: { sheetDate: Date; accumulator: Map<number, Counts> }[],
+  ): Promise<FieldRightItem[]> {
+    if (sheets.length === 0) return [];
+    const productIds = [...new Set(sheets.flatMap((s) => [...s.accumulator.keys()]))];
+    const [stored, products] = await Promise.all([
+      this.prisma.inventory.findMany({
+        where: {
+          branchId,
+          date: { in: sheets.map((s) => s.sheetDate) },
+          productId: { in: productIds },
+          deletedAt: null,
+        },
+        select: {
+          productId: true,
+          date: true,
+          delivery: true,
+          leftover: true,
+          reject: true,
+          leftoverCountedAt: true,
+        },
+      }),
+      this.prisma.product.findMany({
+        where: { id: { in: productIds } },
+        select: { id: true, name: true },
+      }),
+    ]);
+    const storedByKey = new Map(
+      stored.map((r) => [`${r.productId}:${r.date.toISOString()}`, r]),
+    );
+    const nameById = new Map(products.map((p) => [p.id, p.name]));
+    return sheets.flatMap(({ sheetDate, accumulator }) =>
+      [...accumulator].map(([productId, counts]) => ({
+        candidate: {
+          productId,
+          date: sheetDate,
+          delivery: counts.delivery,
+          leftover: counts.leftover,
+          reject: counts.reject,
+        },
+        stored: storedByKey.get(`${productId}:${sheetDate.toISOString()}`),
+        productName: nameById.get(productId),
+      })),
+    );
+  }
+
   // Parses the workbook without writing anything, reporting per-sheet dates and
   // which product names matched the catalog. When a branchId is supplied it also
   // validates the branch and flags whether this exact file was already imported.
@@ -746,6 +832,7 @@ export class InventoryImportService {
       date: string;
       details: UnmatchedDetail[];
     }[] = [];
+    const writable: { sheetDate: Date; accumulator: Map<number, Counts> }[] = [];
 
     for (const sheetName of workbook.SheetNames) {
       if (!isDaySheet(sheetName)) continue;
@@ -817,6 +904,8 @@ export class InventoryImportService {
         sheetEntry.error =
           'All product counts are zero; sheet will be skipped so ' +
           'existing data is not overwritten';
+      } else {
+        writable.push({ sheetDate: dateMeta.sheetDate, accumulator });
       }
       sheets.push(sheetEntry);
     }
@@ -833,6 +922,19 @@ export class InventoryImportService {
         if (existing) sheet.existing = existing;
       }
     }
+
+    // Only when a branch and a caller are known: the check needs the branch's
+    // stored days and the caller's keys.
+    const fieldRightsViolations: FieldRightsViolation[] =
+      branchId !== undefined && user?.permissions
+        ? (await this.fieldRightItems(branchId, writable)).flatMap((item) =>
+            deniedFields(item.candidate, item.stored, user.permissions!).map((field) => ({
+              sheetDate: toDateStr(item.candidate.date),
+              product: item.productName ?? `#${item.candidate.productId}`,
+              field,
+            })),
+          )
+        : [];
 
     const datesDetected = sheets.filter((s) => s.date).map((s) => s.date);
     const totalMatched = sheets.reduce((sum, s) => sum + s.matched, 0);
@@ -855,6 +957,7 @@ export class InventoryImportService {
       },
       sheets,
       unknownProducts: this.collapseUnknownProducts(unknownsPerSheet),
+      fieldRightsViolations,
     };
   }
 
@@ -892,6 +995,11 @@ export class InventoryImportService {
     const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true });
     const sheetResults: SheetImportResult[] = [];
     const blockedLabels = new Set<string>();
+    const toWrite: {
+      result: SheetImportResult;
+      sheetDate: Date;
+      accumulator: Map<number, Counts>;
+    }[] = [];
 
     // First pass: parse every day sheet so the existing-row check for all
     // dates can be answered with a single batched query.
@@ -1019,14 +1127,28 @@ export class InventoryImportService {
         sheetResults.push(result);
         continue;
       }
+      toWrite.push({ result, sheetDate: dateMeta.sheetDate, accumulator });
+      sheetResults.push(result);
+    }
+
+    // Every sheet that would be written is judged before the first write, so
+    // a refused count leaves the whole file unimported (each sheet commits on
+    // its own). upsertAccumulated re-checks inside its transaction.
+    if (user?.permissions) {
+      assertFieldEditRights(
+        await this.fieldRightItems(branchId, toWrite),
+        user.permissions,
+      );
+    }
+    for (const { result, sheetDate, accumulator } of toWrite) {
       await this.upsertAccumulated(
         branchId,
-        dateMeta.sheetDate,
+        sheetDate,
         accumulator,
         user?.id,
+        user?.permissions,
       );
       result.processed = accumulator.size;
-      sheetResults.push(result);
     }
 
     const totalProcessed = sheetResults.reduce(

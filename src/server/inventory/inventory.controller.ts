@@ -19,6 +19,9 @@ import type { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { InventoryService } from './inventory.service';
 import { InventoryWorkbookService } from './inventory-workbook.service';
+import { InventoryCommentsService } from './inventory-comments.service';
+import { CreateInventoryCommentDto } from './dto/create-inventory-comment.dto';
+import { Idempotent } from '../common/decorators/idempotent.decorator';
 import { InventoryWorkbookQueryDto } from './dto/inventory-workbook-query.dto';
 import { CreateInventoryDto } from './dto/create-inventory.dto';
 import { UpdateInventoryDto } from './dto/update-inventory.dto';
@@ -33,6 +36,7 @@ import {
 import { InventoryGapsQueryDto } from './dto/inventory-gaps-query.dto';
 import { RecascadeDto } from './dto/recascade.dto';
 import { CurrentUser } from '../common/decorators/user.decorator';
+import type { RequestUser } from '../common/utils/branch-access';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Autofill } from '../common/decorators/autofill.decorator';
 import { BranchGuard } from '../common/guards/branch.guard';
@@ -52,16 +56,49 @@ export class InventoryController {
   constructor(
     private readonly inventoryService: InventoryService,
     private readonly workbookService: InventoryWorkbookService,
+    private readonly comments: InventoryCommentsService,
   ) {}
+
+  // ── Comment threads on a row ───────────────────────────────────────────────
+  // Reading follows reading the row; writing needs its own key. A row in
+  // another branch is 404 (scoped find in the service).
+  @Get(':id/comments')
+  listComments(@Param('id', ParseIntPipe) id: number, @Query('branchId') branchIdStr?: string) {
+    return this.comments.list(id, parseBranchId(branchIdStr));
+  }
+
+  @Post(':id/comments')
+  @Idempotent()
+  @RequireFeature('inventory-history:comment')
+  @Roles(UserRole.INVENTORY)
+  addComment(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: CreateInventoryCommentDto,
+    @CurrentUser() user: RequestUser,
+    @Query('branchId') branchIdStr?: string,
+  ) {
+    return this.comments.create(id, body.body, user.id!, parseBranchId(branchIdStr));
+  }
+
+  @Post(':id/comments/resolve')
+  @RequireFeature('inventory-history:resolve-comments')
+  @Roles(UserRole.ADMIN)
+  resolveComments(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: RequestUser,
+    @Query('branchId') branchIdStr?: string,
+  ) {
+    return this.comments.resolve(id, user.id!, parseBranchId(branchIdStr));
+  }
 
   @Post()
   @RequireFeature('inventory-history:create')
   @Roles(UserRole.INVENTORY)
   create(
     @Body() body: CreateInventoryDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: RequestUser,
   ) {
-    return this.inventoryService.create(body, user?.id);
+    return this.inventoryService.create(body, user?.id, user?.permissions ?? []);
   }
 
   @Post('bulk')
@@ -70,9 +107,9 @@ export class InventoryController {
   createBulk(
     @Body(new ParseArrayPipe({ items: CreateInventoryDto }))
     body: CreateInventoryDto[],
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: RequestUser,
   ) {
-    return this.inventoryService.createBulk(body, user?.id);
+    return this.inventoryService.createBulk(body, user?.id, user?.permissions ?? []);
   }
 
   // One request for a whole sheet save. The per-row PATCH path below is still
@@ -83,13 +120,14 @@ export class InventoryController {
   updateBulk(
     @Body(new ParseArrayPipe({ items: UpdateInventoryItemDto }))
     body: UpdateInventoryItemDto[],
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: RequestUser,
     @Query('branchId') branchIdStr?: string,
   ) {
     return this.inventoryService.updateBulk(
       body,
       parseBranchId(branchIdStr),
       user?.id,
+      user?.permissions ?? [],
     );
   }
 
@@ -167,11 +205,14 @@ export class InventoryController {
   // Single-branch inventory sheet, and the mobile app's quick-entry screen.
   @Autofill('inventory')
   @Get('branch/:branchId/date')
-  findByDate(
+  async findByDate(
     @Param('branchId', ParseIntPipe) branchId: number,
     @Query() query: InventoryDateQueryDto,
   ) {
-    return this.inventoryService.findByDate(branchId, query.date);
+    const rows = await this.inventoryService.findByDate(branchId, query.date);
+    // Merged after the (possibly cached) read so comment counts are never stale.
+    const counts = await this.comments.countsFor(rows.map((r) => r.id));
+    return rows.map((r) => ({ ...r, ...counts.get(r.id)! }));
   }
 
   @Get('branch/:branchId/date-range')
@@ -319,7 +360,7 @@ export class InventoryController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: UpdateInventoryDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: RequestUser,
     @Query('branchId') branchIdStr?: string,
   ) {
     return this.inventoryService.update(
@@ -327,6 +368,7 @@ export class InventoryController {
       body,
       parseBranchId(branchIdStr),
       user?.id,
+      user?.permissions ?? [],
     );
   }
 

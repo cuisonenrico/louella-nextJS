@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { resolveDecisions } from './lib/unknownDecisions';
+import { blockingViolations } from './lib/fieldRights';
 
 type Step = 'upload' | 'branch' | 'preview' | 'result';
 
@@ -110,6 +111,13 @@ export default function InventoryImportPage() {
 
   const decide = (label: string, decision: UnknownDecision) =>
     setDecisions((prev) => ({ ...prev, [label]: decision }));
+
+  // Counts this user may not change. Skip mode leaves conflicting days alone,
+  // so only the violations on days it would write block it.
+  const blockedSkip = blockingViolations(preview?.fieldRightsViolations, 'skip', conflictDates);
+  const blockedOverwrite = blockingViolations(preview?.fieldRightsViolations, 'overwrite', conflictDates);
+  const allViolations = preview?.fieldRightsViolations ?? [];
+  const FIELD_LABEL = { delivery: 'Delivery', leftover: 'Leftover', reject: 'Reject' } as const;
 
   const importBlocked =
     !preview ||
@@ -332,6 +340,24 @@ export default function InventoryImportPage() {
                 )}
               </CardContent>
             </Card>
+            {allViolations.length > 0 && (
+              <Alert variant="destructive" data-testid="import-field-rights">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>
+                  <p className="font-medium mb-1">
+                    This file changes counts you are not allowed to edit. Ask an admin to import it, or correct the file:
+                  </p>
+                  <ul className="text-xs space-y-1">
+                    {allViolations.slice(0, 10).map((v, i) => (
+                      <li key={i}>
+                        {v.sheetDate} · {v.product} · {FIELD_LABEL[v.field]}
+                      </li>
+                    ))}
+                    {allViolations.length > 10 && <li>…and {allViolations.length - 10} more</li>}
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            )}
             {conflictDates.length > 0 && (
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
@@ -354,7 +380,7 @@ export default function InventoryImportPage() {
                 <>
                   <Button
                     onClick={() => handleImport('skip')}
-                    disabled={importBlocked}
+                    disabled={importBlocked || blockedSkip.length > 0}
                   >
                     {importMut.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                     Import (skip {conflictDates.length} existing day{conflictDates.length > 1 ? 's' : ''})
@@ -362,7 +388,7 @@ export default function InventoryImportPage() {
                   <Button
                     variant="destructive"
                     onClick={() => handleImport('overwrite')}
-                    disabled={importBlocked}
+                    disabled={importBlocked || blockedOverwrite.length > 0}
                   >
                     {importMut.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <AlertTriangle className="mr-2 h-4 w-4" />}
                     Overwrite existing days
@@ -371,7 +397,7 @@ export default function InventoryImportPage() {
               ) : (
                 <Button
                   onClick={() => handleImport()}
-                  disabled={importBlocked}
+                  disabled={importBlocked || blockedSkip.length > 0}
                 >
                   {importMut.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}Import
                 </Button>

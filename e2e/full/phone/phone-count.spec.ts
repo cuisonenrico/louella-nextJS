@@ -79,23 +79,22 @@ test.describe('phone count', () => {
     await page.context().close();
   });
 
-  test('a delivery that matches the order, then corrected to what arrived', async ({ api, browser }) => {
+  // Delivery comes from the finalized order; a branch manager may not change it
+  // (inventory-history:edit-delivery is the office's and the kitchen's).
+  test('a delivery that matches the order is shown, read-only, to a branch manager', async ({ api, browser }) => {
     const { world, page, count } = await setup(api, browser, 1, 24);
     const p = world.products[0];
 
     const sheet = await count.openProduct(p.name);
     await expect(sheet.getByText('✓ matches order')).toBeVisible();
-    await count.differentCount();
-    await count.set('Delivery received', 22);
-    await expect(sheet.getByText('Ordered 24')).toBeVisible();
-    await expect(sheet.getByText('2 short')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: /Different count|Edit/ })).toHaveCount(0);
+    await expect(sheet.getByRole('textbox', { name: 'Delivery received' })).toHaveCount(0);
+    // The counts they do own still save.
+    await count.set('Leftover', 4);
     await count.saveAndNext();
     await count.expectSaved();
-    await expect.poll(async () => (await rowFor(api, world, p.id)).delivery).toBe(22);
-    // Reopened, the read-only block already says how it differs.
-    await page.keyboard.press('Escape');
-    const again = await count.openProduct(p.name);
-    await expect(again.getByText('Ordered 24 · 2 short')).toBeVisible();
+    await expect.poll(async () => (await rowFor(api, world, p.id)).leftover).toBe(4);
+    expect((await rowFor(api, world, p.id)).delivery).toBe(24);
     await page.context().close();
   });
 

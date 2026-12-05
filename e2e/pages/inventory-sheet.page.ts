@@ -10,8 +10,11 @@ import { expect, type Locator, type Page } from '@playwright/test';
  *    (POST /inventory/bulk) — viewing does not write.
  *  - Only Delivery, Leftover and Reject are editable. Edits are STAGED, then saved
  *    with "Save Changes" (one PATCH /inventory/bulk).
- *  - Cells have no accessible names, so they are found by column position; open()
- *    checks the header order and fails loudly if the layout ever changes.
+ *  - Cells have no accessible names, so they are found by column position. Admins can hide
+ *    columns for everyone (Settings → Inventory Sheet), so open() reads the live header and
+ *    checks it is COLUMNS in order with some left out; it fails loudly on any other change.
+ *  - Delivery, Leftover and Reject are inputs only for users holding inventory-history:edit-*
+ *    (branch managers: Leftover and Reject). Otherwise the cell shows the number as text.
  *  - A leftover nobody has entered has title "Not counted yet — …" and sells nothing.
  *
  * Most specs drive it as ADMIN (the rules are role-independent). A scoped MANAGER loading and saving it
@@ -39,7 +42,13 @@ export type SheetColumn = (typeof COLUMNS)[number];
 const INPUT_COLUMNS: SheetColumn[] = ['Delivery', 'Leftover', 'Reject'];
 const FIELD_COLUMN: Record<SheetField, SheetColumn> = { delivery: 'Delivery', leftover: 'Leftover', reject: 'Reject' };
 
+/** Never hidden by the column setting, so open() can always rely on them. */
+const ALWAYS_SHOWN: SheetColumn[] = ['Product', 'Delivery', 'Leftover', 'Reject'];
+
 export class InventorySheet {
+  /** The header as last read by open(): the columns actually on screen, in order. */
+  private headers: string[] = [...COLUMNS];
+
   constructor(private readonly page: Page) {}
 
   /**
@@ -90,11 +99,14 @@ export class InventorySheet {
   }
 
   row(productName: string): Locator {
-    return this.page.getByRole('row').filter({ has: this.page.getByRole('cell', { name: productName, exact: true }) });
+    // The Product cell also holds the comment button, so match the name's own text, not the cell's name.
+    return this.page.getByRole('row').filter({ has: this.page.getByText(productName, { exact: true }) });
   }
 
   cell(productName: string, column: SheetColumn): Locator {
-    return this.row(productName).getByRole('cell').nth(COLUMNS.indexOf(column));
+    const index = this.headers.indexOf(column);
+    if (index < 0) throw new Error(`column "${column}" is not on the sheet (hidden in Settings → Inventory Sheet?)`);
+    return this.row(productName).getByRole('cell').nth(index);
   }
 
   /** Stage values in the row's inputs (not saved until save()). */
@@ -118,11 +130,22 @@ export class InventorySheet {
     await this.save();
   }
 
-  /** Assert a cell's number: inputs by value, everything else by text. */
+  /** Assert a cell's number: inputs by value, everything else (and a count this user may not type) by text. */
   async expectNumber(productName: string, column: SheetColumn, expected: number) {
     const cell = this.cell(productName, column);
-    if (INPUT_COLUMNS.includes(column)) await expect(cell.locator('input')).toHaveValue(String(expected));
+    if (INPUT_COLUMNS.includes(column) && (await cell.locator('input').count()) > 0)
+      await expect(cell.locator('input')).toHaveValue(String(expected));
     else await expect(cell).toHaveText(String(expected));
+  }
+
+  /** The row's comment button ("Comments (n)" or "Comments (n), open"). */
+  commentsButton(productName: string): Locator {
+    return this.row(productName).getByRole('button', { name: /^Comments \(\d+\)/ });
+  }
+
+  /** The column headers on screen, in order. */
+  async columnHeaders(): Promise<string[]> {
+    return (await this.page.locator('thead').first().getByRole('columnheader').allInnerTexts()).map((h) => h.trim());
   }
 
   /** The leftover cell carries a "Not counted yet" title until a leftover is entered. */
@@ -181,12 +204,13 @@ export class InventorySheet {
   }
 
   private async assertLayout() {
-    const headers = (await this.page.locator('thead').first().getByRole('columnheader').allInnerTexts()).map((h) =>
-      h.trim(),
-    );
-    // Revenue is the last column and is hidden from roles without inventory-history:revenue
-    // (branch managers by default), so it may be absent; every other column must be in order.
-    const expected = headers.includes('Revenue') ? [...COLUMNS] : COLUMNS.filter((c) => c !== 'Revenue');
+    const headers = await this.columnHeaders();
+    // Columns may be missing — Revenue without inventory-history:revenue, and anything an admin hid
+    // in Settings → Inventory Sheet — but what is there must be COLUMNS in order, with the four
+    // typed/identity columns always present.
+    const expected = COLUMNS.filter((c) => headers.includes(c));
     expect(headers, 'sheet column order changed — update COLUMNS in inventory-sheet.page.ts').toEqual(expected);
+    for (const c of ALWAYS_SHOWN) expect(headers).toContain(c);
+    this.headers = headers;
   }
 }
