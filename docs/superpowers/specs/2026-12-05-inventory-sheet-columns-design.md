@@ -47,9 +47,9 @@ an admin (or the kitchen) corrects it when it is wrong.
 - New singleton table `InventorySheetSettings` (id 1, like `PayrollSettings`):
   `hiddenColumns text[]` (default empty), `updatedById`, `updatedAt`.
   Storing *hidden* columns means a column added later is shown by default.
-- Hideable columns (stable ids): `prevLeftover`, `delivery`, `deliveryPeso`,
-  `adjustments`, `totalStock`, `stockPeso`, `leftover`, `leftoverPeso`,
-  `reject`, `rejectPeso`, `sold`, `revenue`. **Product** is always shown.
+- Hideable columns (stable ids): `prevLeftover`, `deliveryPeso`,
+  `adjustments`, `totalStock`, `stockPeso`, `leftoverPeso`, `rejectPeso`,
+  `sold`, `revenue`. **Product, Delivery, Leftover and Reject** are always shown.
 - `GET /api/v1/inventory-sheet-settings` — any authenticated user.
   `PUT` — `@Roles(ADMIN)`, feature key `inventory-sheet-settings` (new Settings
   feature, admin default). DTO accepts only known ids.
@@ -57,10 +57,11 @@ an admin (or the kitchen) corrects it when it is wrong.
   columns, Adjustments still needs a branch filter, and the `revenue` panel key
   still hides Revenue from those without it. A setting can only remove a
   column, never force one back on.
-- **Typed-column guard:** the page refuses to hide Delivery, Leftover or Reject
-  while any role holds the matching edit key, and says which role. (Checked
-  against role defaults + role overrides; per-user overrides are listed as a
-  warning, not a block.) The server repeats the check on `PUT`.
+- **Typed columns are always shown** (decided 2026-12-05): Delivery, Leftover
+  and Reject are not on the settings page. The layout is one for everyone, so
+  hiding one would also hide it from the admin and kitchen who enter and correct
+  it — and ADMIN/INVENTORY always hold the edit keys, so a "can't hide while
+  editable" guard would never let them be hidden anyway.
 - The sheet's subtotal row follows the same visible-column list, so blank
   filler cells stay aligned.
 - Phone count list / product sheet: hides the same fields where they appear.
@@ -91,15 +92,15 @@ an admin (or the kitchen) corrects it when it is wrong.
 ## Tests
 
 - Unit: `resolve-permissions` defaults; service refusal per field (changed vs.
-  unchanged value); settings DTO rejects unknown ids; typed-column guard.
+  unchanged value); settings DTO rejects unknown and typed ids.
 - E2E (Playwright, same change): admin hides a column → gone for a manager;
   manager sees Delivery read-only and a direct API PATCH of delivery gets 403;
-  manager can still save leftover/reject; admin corrects delivery; guard refuses
-  hiding Leftover while managers can edit it. Coverage table §8 updated.
+  manager can still save leftover/reject; admin corrects delivery; the settings
+  page offers no switch for Delivery/Leftover/Reject and the API rejects them. Coverage table §8 updated.
 
 ## Left to the builder
 
 - Exact page layout of Settings → Inventory sheet (a list of switches).
 - Wording of the 403 and guard messages.
-- Whether `INVENTORY` role keeps `edit-delivery` by default (proposed yes —
-  flag in the summary if prod has INVENTORY users at branches).
+- (Settled: INVENTORY is the kitchen role — it holds `all-branches` — and keeps
+  all three edit keys.)
