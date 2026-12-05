@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { toast } from 'sonner';
 import { useCan } from '@/lib/rbac/useHasFeature';
 import { useEditableFields } from './useEditableFields';
+import { useSheetColumns } from './useSheetColumns';
 import { useAuth } from '@/contexts/AuthContext';
 import { addDays, manilaToday } from '@/lib/manilaDate';
 import { branchesApi, inventoryApi, productsApi } from '@/lib/apiServices';
@@ -43,6 +44,7 @@ export function useInventoryDay({ requireBranch = false }: { requireBranch?: boo
   const canSeeCash = useCan('branch-cash');
   const canSeeRevenue = useCan('inventory-history:revenue');
   const editableFields = useEditableFields();
+  const { hiddenColumns } = useSheetColumns();
   // Manila's day, not the device's: a phone or CI runner in another zone would
   // otherwise open the sheet on the wrong date (AGENTS.md: pin the zone).
   const today = manilaToday();
@@ -267,7 +269,7 @@ export function useInventoryDay({ requireBranch = false }: { requireBranch?: boo
     today, dateMode, draftFrom, draftTo, filterDateFrom, filterDateTo, filterBranch, selectedBranchId, isRange,
     branches, products, productById, invQuery, comparisonQuery, comparisonPeriod, rows, displayRows, rowsByType, uninitializedCount,
     bulkCreateMutation, pendingUpdates, handleCellChange, discardPending, savePendingMutation, totalPending,
-    isEditable, editableFields, canAdjust, canEditInventory, canCreateInventory, canImport, canSeeCash, canSeeRevenue,
+    isEditable, editableFields, hiddenColumns, canAdjust, canEditInventory, canCreateInventory, canImport, canSeeCash, canSeeRevenue,
     commitDates, changeBranch, stepDate, handleDateModeChange, setDraftFrom, setDraftTo,
     adjRow, setAdjRow, discardDialog, confirmDiscard,
   };

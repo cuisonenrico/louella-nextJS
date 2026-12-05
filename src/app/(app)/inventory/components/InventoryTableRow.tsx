@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react';
 import { Settings2 } from 'lucide-react';
 import type { Inventory, Product } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { SheetInput } from '@/components/sheet/SheetInput';
 import { SHEET_CELL as CELL } from '@/components/sheet/styles';
 import { rowFigures } from '@/lib/inventory/rowFigures';
+import type { SheetColumn } from '@/lib/inventory/sheetColumns';
 
 type EditableField = 'delivery' | 'leftover' | 'reject';
 
@@ -17,10 +19,10 @@ interface InventoryTableRowProps {
   pending: Partial<Inventory> | undefined;
   isEditable: boolean;
   editableFields: ReadonlySet<EditableField>;
+  /** The visible columns, in order (visibleSheetColumns). */
+  columns: readonly SheetColumn[];
   isRange: boolean;
-  hasBranchFilter: boolean;
   canAdjust: boolean;
-  showRevenue: boolean;
   productById: Map<number, Product>;
   onAdjustmentsOpen: (inventory: Inventory) => void;
   onCellChange: (invId: number, field: EditableField, value: number) => void;
@@ -37,10 +39,9 @@ export function InventoryTableRow({
   pending,
   isEditable,
   editableFields,
+  columns,
   isRange,
-  hasBranchFilter,
   canAdjust,
-  showRevenue,
   onAdjustmentsOpen,
   onCellChange,
   getInputId,
@@ -53,14 +54,11 @@ export function InventoryTableRow({
   const f = rowFigures(inv, pending, product);
   const { uncounted, adjSum, totalStock, sold, revenue, stockValue } = f;
   // Delivery ₱ / Leftover ₱ / Reject ₱: the count at the same price as Stock ₱. View only.
-  const pesoCell = (value: number, muted = false) =>
-    !isRange && (
-      <TableCell
-        className={cn(CELL, 'px-2 text-right tabular-nums', muted && 'italic text-muted-foreground')}
-      >
-        ₱{value.toLocaleString()}
-      </TableCell>
-    );
+  const pesoCell = (value: number, muted = false) => (
+    <TableCell className={cn(CELL, 'px-2 text-right tabular-nums', muted && 'italic text-muted-foreground')}>
+      ₱{value.toLocaleString()}
+    </TableCell>
+  );
   const effectiveInv = { ...inv, ...pending, leftover: f.leftover, reject: f.reject, delivery: f.delivery };
   const hasPending = !!pending;
 
@@ -83,67 +81,60 @@ export function InventoryTableRow({
     </TableCell>
   );
 
-  return (
-    <TableRow className={hasPending ? 'bg-amber-50/50' : ''}>
-      {/* Frozen identity column, mirroring ProductionSheet. The cell needs a
-          solid background that tracks the row tint — a transparent sticky cell
-          shows the columns scrolling under it. */}
+  // One cell per column; the parent decides which columns show and in what order.
+  const cells: Record<SheetColumn, ReactNode> = {
+    // Frozen identity column, mirroring ProductionSheet. The cell needs a
+    // solid background that tracks the row tint — a transparent sticky cell
+    // shows the columns scrolling under it.
+    product: (
       <TableCell
-        className={cn(
-          CELL,
-          'sticky left-0 z-10 px-2 font-medium',
-          hasPending ? 'bg-amber-50' : 'bg-background'
-        )}
+        className={cn(CELL, 'sticky left-0 z-10 px-2 font-medium', hasPending ? 'bg-amber-50' : 'bg-background')}
       >
         {product?.name ?? `Product #${inv.productId}`}
       </TableCell>
-      {!isRange && (
-        <TableCell className={cn(CELL, 'px-2 text-right tabular-nums text-muted-foreground')}>
-          {inv.quantity}
-        </TableCell>
-      )}
-      {numberCell('delivery')}
-      {pesoCell(f.deliveryValue)}
-      {hasBranchFilter && (
-        <TableCell className={cn(CELL, 'px-2')}>
-          <div className="flex items-center justify-center gap-1">
-            {(inv.adjustments ?? []).length > 0 && (
-              <span
-                className={cn(
-                  'text-xs font-bold tabular-nums',
-                  adjSum > 0 ? 'text-green-600' : adjSum < 0 ? 'text-red-600' : 'text-muted-foreground',
-                )}
-              >
-                {adjSum > 0 ? `+${adjSum}` : adjSum}
-              </span>
-            )}
-            {!isRange && canAdjust && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  {/* size-*, not h-/w-: the icon size's md:size-10 would survive and
-                      stretch this 32px sheet row to ~51px. */}
-                  <Button variant="ghost" size="icon" className="size-7 md:size-6" onClick={() => onAdjustmentsOpen(inv)}>
-                    <Settings2 className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Manage adjustments</TooltipContent>
-              </Tooltip>
-            )}
-          </div>
-        </TableCell>
-      )}
-      {!isRange && (
-        <TableCell className={cn(CELL, 'px-2 text-right font-semibold tabular-nums text-primary')}>
-          {totalStock}
-        </TableCell>
-      )}
-      {!isRange && (
-        <TableCell className={cn(CELL, 'px-2 text-right tabular-nums')}>₱{stockValue.toLocaleString()}</TableCell>
-      )}
-      {numberCell('leftover')}
-      {pesoCell(f.leftoverValue, uncounted)}
-      {numberCell('reject')}
-      {pesoCell(f.rejectValue)}
+    ),
+    prevLeftover: (
+      <TableCell className={cn(CELL, 'px-2 text-right tabular-nums text-muted-foreground')}>{inv.quantity}</TableCell>
+    ),
+    delivery: numberCell('delivery'),
+    deliveryPeso: pesoCell(f.deliveryValue),
+    adjustments: (
+      <TableCell className={cn(CELL, 'px-2')}>
+        <div className="flex items-center justify-center gap-1">
+          {(inv.adjustments ?? []).length > 0 && (
+            <span
+              className={cn(
+                'text-xs font-bold tabular-nums',
+                adjSum > 0 ? 'text-green-600' : adjSum < 0 ? 'text-red-600' : 'text-muted-foreground',
+              )}
+            >
+              {adjSum > 0 ? `+${adjSum}` : adjSum}
+            </span>
+          )}
+          {!isRange && canAdjust && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                {/* size-*, not h-/w-: the icon size's md:size-10 would survive and
+                    stretch this 32px sheet row to ~51px. */}
+                <Button variant="ghost" size="icon" className="size-7 md:size-6" onClick={() => onAdjustmentsOpen(inv)}>
+                  <Settings2 className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Manage adjustments</TooltipContent>
+            </Tooltip>
+          )}
+        </div>
+      </TableCell>
+    ),
+    totalStock: (
+      <TableCell className={cn(CELL, 'px-2 text-right font-semibold tabular-nums text-primary')}>{totalStock}</TableCell>
+    ),
+    stockPeso: <TableCell className={cn(CELL, 'px-2 text-right tabular-nums')}>₱{stockValue.toLocaleString()}</TableCell>,
+    leftover: numberCell('leftover'),
+    leftoverPeso: pesoCell(f.leftoverValue, uncounted),
+    reject: numberCell('reject'),
+    rejectPeso: pesoCell(f.rejectValue),
+    sold: (
       <TableCell className={cn(CELL, 'px-2 text-center')}>
         {f.equipment ? (
           // Equipment is not sold: a drop in the count is missing (charged to the drawer), a rise is found.
@@ -163,13 +154,21 @@ export function InventoryTableRow({
           </Badge>
         )}
       </TableCell>
-      {showRevenue && (
-        <TableCell className={cn(CELL, 'px-2 text-right')}>
-          <span className={cn('font-semibold tabular-nums', revenue > 0 ? 'text-green-600' : 'text-muted-foreground')}>
-            ₱{revenue.toLocaleString()}
-          </span>
-        </TableCell>
-      )}
+    ),
+    revenue: (
+      <TableCell className={cn(CELL, 'px-2 text-right')}>
+        <span className={cn('font-semibold tabular-nums', revenue > 0 ? 'text-green-600' : 'text-muted-foreground')}>
+          ₱{revenue.toLocaleString()}
+        </span>
+      </TableCell>
+    ),
+  };
+
+  return (
+    <TableRow className={hasPending ? 'bg-amber-50/50' : ''}>
+      {columns.map((c) => (
+        <Fragment key={c}>{cells[c]}</Fragment>
+      ))}
     </TableRow>
   );
 }

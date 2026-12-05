@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Columns3,
   Activity,
   Banknote,
   BookOpen,
@@ -58,6 +59,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   permissions: ShieldCheck,
   jobs: Activity,
   landing: Globe,
+  'inventory-sheet-settings': Columns3,
 };
 
 /** Fallback so a newly added feature never renders a blank slot. */

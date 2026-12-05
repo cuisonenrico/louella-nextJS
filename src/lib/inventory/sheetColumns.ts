@@ -39,3 +39,52 @@ export function normalizeHiddenColumns(ids: readonly string[]): SheetColumnId[] 
   const set = new Set(ids);
   return SHEET_COLUMNS.filter((c) => set.has(c));
 }
+
+/** Every sheet column, in order: the hideable ones plus the four always shown. */
+export type SheetColumn = 'product' | 'delivery' | 'leftover' | 'reject' | SheetColumnId;
+
+const SHEET_ORDER: readonly SheetColumn[] = [
+  'product',
+  'prevLeftover',
+  'delivery',
+  'deliveryPeso',
+  'adjustments',
+  'totalStock',
+  'stockPeso',
+  'leftover',
+  'leftoverPeso',
+  'reject',
+  'rejectPeso',
+  'sold',
+  'revenue',
+];
+
+/** Columns that only make sense for a single day (an opening, a stock on hand, a price). */
+const SINGLE_DAY: ReadonlySet<SheetColumn> = new Set([
+  'prevLeftover',
+  'deliveryPeso',
+  'totalStock',
+  'stockPeso',
+  'leftoverPeso',
+  'rejectPeso',
+]);
+
+/**
+ * The columns the sheet shows, in order. The header, every row and the
+ * subtotal render from this one list, so they cannot fall out of step.
+ * The admin's choice can only remove a column, never bring one back that the
+ * view rules (range, branch, revenue permission) leave out.
+ */
+export function visibleSheetColumns(opts: {
+  isRange: boolean;
+  hasBranchFilter: boolean;
+  showRevenue: boolean;
+  hidden: ReadonlySet<SheetColumnId>;
+}): SheetColumn[] {
+  return SHEET_ORDER.filter((c) => {
+    if (opts.isRange && SINGLE_DAY.has(c)) return false;
+    if (c === 'adjustments' && !opts.hasBranchFilter) return false;
+    if (c === 'revenue' && !opts.showRevenue) return false;
+    return !opts.hidden.has(c as SheetColumnId);
+  });
+}

@@ -5,6 +5,7 @@ import type { Inventory, Product, ProductType } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import type { RowFigures } from '@/lib/inventory/rowFigures';
 import { cn } from '@/lib/utils';
+import type { SheetColumnId } from '@/lib/inventory/sheetColumns';
 
 export const PRODUCT_TYPE_ORDER: ProductType[] = ['BREAD', 'CAKE', 'SPECIAL', 'MISCELLANEOUS'];
 const TYPE_LABELS: Record<ProductType, string> = {
@@ -21,11 +22,15 @@ interface CountListProps {
   rowsByType: Map<ProductType, Inventory[]>;
   productById: Map<number, Product>;
   figures: (inv: Inventory) => RowFigures;
+  /** Columns an admin hid for everyone; the list drops Stock ₱ and Sold with them. */
+  hiddenColumns: ReadonlySet<SheetColumnId>;
   onOpen: (inv: Inventory) => void;
 }
 
 /** The whole day at a glance: one 48px row per product, uncounted rows tinted. */
-export default function CountList({ rowsByType, productById, figures, onOpen }: CountListProps) {
+export default function CountList({ rowsByType, productById, figures, hiddenColumns, onOpen }: CountListProps) {
+  const showSold = !hiddenColumns.has('sold');
+  const showStockPeso = !hiddenColumns.has('stockPeso');
   return (
     <div className="-mx-4 flex flex-col">
       {PRODUCT_TYPE_ORDER.map((type) => {
@@ -37,7 +42,7 @@ export default function CountList({ rowsByType, productById, figures, onOpen }: 
               <span className="flex-1">{TYPE_LABELS[type]}</span>
               <span className={NUM}>Left</span>
               <span className={NUM}>Rej</span>
-              <span className={NUM}>Sold</span>
+              {showSold ? <span className={NUM}>Sold</span> : null}
             </div>
             {rows.map((inv) => {
               const f = figures(inv);
@@ -62,8 +67,13 @@ export default function CountList({ rowsByType, productById, figures, onOpen }: 
                       ) : null}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      On hand <span data-field="onHand">{f.totalStock}</span> ·{' '}
-                      <span data-field="stockValue">{peso(f.stockValue)}</span>
+                      On hand <span data-field="onHand">{f.totalStock}</span>
+                      {showStockPeso ? (
+                        <>
+                          {' · '}
+                          <span data-field="stockValue">{peso(f.stockValue)}</span>
+                        </>
+                      ) : null}
                     </span>
                   </span>
                   <span data-field="leftover" className={cn(NUM, f.uncounted && 'text-muted-foreground')}>
@@ -72,18 +82,20 @@ export default function CountList({ rowsByType, productById, figures, onOpen }: 
                   <span data-field="reject" className={NUM}>
                     {f.reject}
                   </span>
-                  <span
-                    data-field="sold"
-                    className={cn(
-                      NUM,
-                      'font-semibold',
-                      f.uncounted && 'font-normal text-muted-foreground',
-                      f.equipment && f.sold > 0 && 'text-destructive',
-                    )}
-                    title={f.equipment ? 'Equipment: missing (− = found)' : undefined}
-                  >
-                    {f.uncounted ? '–' : f.equipment && f.sold > 0 ? `−${f.sold}` : f.equipment && f.sold < 0 ? `+${-f.sold}` : f.sold}
-                  </span>
+                  {showSold ? (
+                    <span
+                      data-field="sold"
+                      className={cn(
+                        NUM,
+                        'font-semibold',
+                        f.uncounted && 'font-normal text-muted-foreground',
+                        f.equipment && f.sold > 0 && 'text-destructive',
+                      )}
+                      title={f.equipment ? 'Equipment: missing (− = found)' : undefined}
+                    >
+                      {f.uncounted ? '–' : f.equipment && f.sold > 0 ? `−${f.sold}` : f.equipment && f.sold < 0 ? `+${-f.sold}` : f.sold}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}

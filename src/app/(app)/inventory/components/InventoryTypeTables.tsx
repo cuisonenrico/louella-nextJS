@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useMemo } from 'react';
+import { Fragment, useCallback, useMemo, type ReactNode } from 'react';
 import type { Inventory, Product, ProductType } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +7,12 @@ import { useSheetNavigation } from '@/components/sheet/useSheetNavigation';
 import { SHEET_BANNER, SHEET_CONTAINER, SHEET_HEAD, SHEET_TABLE } from '@/components/sheet/styles';
 import { rowFigures } from '@/lib/inventory/rowFigures';
 import { InventoryTableRow } from './InventoryTableRow';
+import {
+  SHEET_COLUMN_LABELS,
+  visibleSheetColumns,
+  type SheetColumn,
+  type SheetColumnId,
+} from '@/lib/inventory/sheetColumns';
 
 const PRODUCT_TYPE_ORDER: ProductType[] = ['BREAD', 'CAKE', 'SPECIAL', 'MISCELLANEOUS'];
 const TYPE_LABELS: Record<ProductType, string> = {
@@ -19,6 +25,28 @@ const EDITABLE_FIELDS = ['delivery', 'leftover', 'reject'] as const;
 type EditableField = (typeof EDITABLE_FIELDS)[number];
 /** The view-only peso columns beside Delivery, Leftover and Reject (single day only, like Stock ₱). */
 const PESO_HEAD = 'text-right w-[100px] whitespace-nowrap';
+const HEAD_LABEL: Record<SheetColumn, string> = {
+  product: 'Product',
+  delivery: 'Delivery',
+  leftover: 'Leftover',
+  reject: 'Reject',
+  ...SHEET_COLUMN_LABELS,
+};
+const HEAD_CLASS: Record<SheetColumn, string> = {
+  product: 'sticky left-0 z-30 text-left min-w-[120px]',
+  prevLeftover: 'text-right w-[100px]',
+  delivery: 'text-right w-[90px]',
+  deliveryPeso: PESO_HEAD,
+  adjustments: 'text-center w-[110px]',
+  totalStock: 'text-right w-[100px]',
+  stockPeso: 'text-right w-[100px]',
+  leftover: 'text-right w-[90px]',
+  leftoverPeso: PESO_HEAD,
+  reject: 'text-right w-[80px]',
+  rejectPeso: PESO_HEAD,
+  sold: 'text-center w-[80px]',
+  revenue: 'text-right w-[110px]',
+};
 
 interface InventoryTypeTablesProps {
   rowsByType: Map<ProductType, Inventory[]>;
@@ -28,6 +56,8 @@ interface InventoryTypeTablesProps {
   isEditable: boolean;
   /** The counts this user may type (`inventory-history:edit-*`); the rest show as text. */
   editableFields: ReadonlySet<EditableField>;
+  /** Columns an admin hid for everyone (Settings → Inventory sheet). */
+  hiddenColumns: ReadonlySet<SheetColumnId>;
   hasBranchFilter: boolean;
   canAdjust: boolean;
   /** `inventory-history:revenue` — branch managers do not get it by default. */
@@ -43,6 +73,7 @@ export default function InventoryTypeTables({
   isRange,
   isEditable,
   editableFields,
+  hiddenColumns,
   hasBranchFilter,
   canAdjust,
   showRevenue,
@@ -65,19 +96,10 @@ export default function InventoryTypeTables({
   const navFields = useMemo(() => EDITABLE_FIELDS.filter((f) => editableFields.has(f)), [editableFields]);
   const { moveInColumn, moveLinear } = useSheetNavigation(orderedRowIds, navFields, getInputId);
 
-  const columnCount =
-    1 + // Product
-    (!isRange ? 1 : 0) + // Prev. Leftover
-    1 + // Delivery
-    (!isRange ? 1 : 0) + // Delivery ₱
-    (hasBranchFilter ? 1 : 0) + // Adjustments
-    (!isRange ? 2 : 0) + // Total Stock, Stock ₱
-    1 + // Leftover
-    (!isRange ? 1 : 0) + // Leftover ₱
-    1 + // Reject
-    (!isRange ? 1 : 0) + // Reject ₱
-    1 + // Sold
-    (showRevenue ? 1 : 0); // Revenue
+  const columns = useMemo(
+    () => visibleSheetColumns({ isRange, hasBranchFilter, showRevenue, hidden: hiddenColumns }),
+    [isRange, hasBranchFilter, showRevenue, hiddenColumns],
+  );
 
   // No wrapping: with the peso columns the sheet is wider than a laptop or tablet, so it
   // scrolls sideways under the frozen Product column instead of squashing rows to two lines.
@@ -85,19 +107,11 @@ export default function InventoryTypeTables({
     <Table containerClassName={SHEET_CONTAINER} className={cn(SHEET_TABLE, 'whitespace-nowrap')}>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead className={cn(SHEET_HEAD, 'sticky left-0 z-30 text-left min-w-[120px]')}>Product</TableHead>
-          {!isRange && <TableHead className={cn(SHEET_HEAD, 'text-right w-[100px]')}>Prev. Leftover</TableHead>}
-          <TableHead className={cn(SHEET_HEAD, 'text-right w-[90px]')}>Delivery</TableHead>
-          {!isRange && <TableHead className={cn(SHEET_HEAD, PESO_HEAD)}>Delivery ₱</TableHead>}
-          {hasBranchFilter && <TableHead className={cn(SHEET_HEAD, 'text-center w-[110px]')}>Adjustments</TableHead>}
-          {!isRange && <TableHead className={cn(SHEET_HEAD, 'text-right w-[100px]')}>Total Stock</TableHead>}
-          {!isRange && <TableHead className={cn(SHEET_HEAD, 'text-right w-[100px]')}>Stock ₱</TableHead>}
-          <TableHead className={cn(SHEET_HEAD, 'text-right w-[90px]')}>Leftover</TableHead>
-          {!isRange && <TableHead className={cn(SHEET_HEAD, PESO_HEAD)}>Leftover ₱</TableHead>}
-          <TableHead className={cn(SHEET_HEAD, 'text-right w-[80px]')}>Reject</TableHead>
-          {!isRange && <TableHead className={cn(SHEET_HEAD, PESO_HEAD)}>Reject ₱</TableHead>}
-          <TableHead className={cn(SHEET_HEAD, 'text-center w-[80px]')}>Sold</TableHead>
-          {showRevenue && <TableHead className={cn(SHEET_HEAD, 'text-right w-[110px]')}>Revenue</TableHead>}
+          {columns.map((c) => (
+            <TableHead key={c} className={cn(SHEET_HEAD, HEAD_CLASS[c])}>
+              {HEAD_LABEL[c]}
+            </TableHead>
+          ))}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -108,7 +122,7 @@ export default function InventoryTypeTables({
           return (
             <Fragment key={type}>
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={columnCount} className={SHEET_BANNER}>
+                <TableCell colSpan={columns.length} className={SHEET_BANNER}>
                   {TYPE_LABELS[type]}
                 </TableCell>
               </TableRow>
@@ -120,10 +134,9 @@ export default function InventoryTypeTables({
                   pending={pendingUpdates.get(inv.id)}
                   isEditable={isEditable}
                   editableFields={editableFields}
+                  columns={columns}
                   isRange={isRange}
-                  hasBranchFilter={hasBranchFilter}
                   canAdjust={canAdjust}
-                  showRevenue={showRevenue}
                   productById={productById}
                   onAdjustmentsOpen={onAdjustmentsOpen}
                   onCellChange={onCellChange}
@@ -137,9 +150,7 @@ export default function InventoryTypeTables({
                 rows={typeRows}
                 productById={productById}
                 pendingUpdates={pendingUpdates}
-                isRange={isRange}
-                hasBranchFilter={hasBranchFilter}
-                showRevenue={showRevenue}
+                columns={columns}
               />
             </Fragment>
           );
@@ -162,17 +173,13 @@ function SubtotalRow({
   rows,
   productById,
   pendingUpdates,
-  isRange,
-  hasBranchFilter,
-  showRevenue,
+  columns,
 }: {
   label: string;
   rows: Inventory[];
   productById: Map<number, Product>;
   pendingUpdates: Map<number, Partial<Inventory>>;
-  isRange: boolean;
-  hasBranchFilter: boolean;
-  showRevenue: boolean;
+  columns: readonly SheetColumn[];
 }) {
   let sold = 0;
   const cents = { revenue: 0, delivery: 0, leftover: 0, reject: 0 };
@@ -185,27 +192,20 @@ function SubtotalRow({
     cents.reject += Math.round(f.rejectValue * 100);
   }
   const revenue = cents.revenue / 100;
-  const blank = (n: number) => (n > 0 ? <TableCell colSpan={n} className={SUBTOTAL_CELL} /> : null);
-  const peso = (c: number) =>
-    !isRange && (
-      <TableCell className={cn(SUBTOTAL_CELL, 'px-2 text-right font-bold tabular-nums')}>₱{(c / 100).toLocaleString()}</TableCell>
-    );
-
-  return (
-    <TableRow className="bg-accent text-accent-foreground hover:bg-accent">
-      <TableCell className={cn(SUBTOTAL_CELL, 'sticky left-0 z-10 bg-accent px-2 text-left text-xs font-bold uppercase tracking-wider')}>
+  const peso = (key: string, c: number) => (
+    <TableCell key={key} className={cn(SUBTOTAL_CELL, 'px-2 text-right font-bold tabular-nums')}>₱{(c / 100).toLocaleString()}</TableCell>
+  );
+  const totals: Partial<Record<SheetColumn, ReactNode>> = {
+    product: (
+      <TableCell key="product" className={cn(SUBTOTAL_CELL, 'sticky left-0 z-10 bg-accent px-2 text-left text-xs font-bold uppercase tracking-wider')}>
         {label} subtotal
       </TableCell>
-      {/* Prev. Leftover, Delivery */}
-      {blank((!isRange ? 1 : 0) + 1)}
-      {peso(cents.delivery)}
-      {/* Adjustments, Total Stock, Stock ₱, Leftover */}
-      {blank((hasBranchFilter ? 1 : 0) + (!isRange ? 2 : 0) + 1)}
-      {peso(cents.leftover)}
-      {/* Reject */}
-      {blank(1)}
-      {peso(cents.reject)}
-      <TableCell className={cn(SUBTOTAL_CELL, 'px-2 text-center')}>
+    ),
+    deliveryPeso: peso('deliveryPeso', cents.delivery),
+    leftoverPeso: peso('leftoverPeso', cents.leftover),
+    rejectPeso: peso('rejectPeso', cents.reject),
+    sold: (
+      <TableCell key="sold" className={cn(SUBTOTAL_CELL, 'px-2 text-center')}>
         <Badge
           variant={sold !== 0 ? 'default' : 'secondary'}
           className={cn('px-2.5 text-sm font-bold tabular-nums', sold > 0 ? 'bg-green-600' : sold < 0 ? 'bg-red-600 text-white' : '')}
@@ -213,11 +213,31 @@ function SubtotalRow({
           {sold}
         </Badge>
       </TableCell>
-      {showRevenue && (
-        <TableCell className={cn(SUBTOTAL_CELL, 'px-2 text-right text-base font-bold tabular-nums', revenue < 0 && 'text-red-600')}>
-          ₱{revenue.toLocaleString()}
-        </TableCell>
-      )}
-    </TableRow>
-  );
+    ),
+    revenue: (
+      <TableCell key="revenue" className={cn(SUBTOTAL_CELL, 'px-2 text-right text-base font-bold tabular-nums', revenue < 0 && 'text-red-600')}>
+        ₱{revenue.toLocaleString()}
+      </TableCell>
+    ),
+  };
+
+  // Columns with no total merge into one blank cell per run, as on the paper sheet.
+  const cells: ReactNode[] = [];
+  let blankRun = 0;
+  const flush = (at: number) => {
+    if (blankRun > 0) cells.push(<TableCell key={`blank-${at}`} colSpan={blankRun} className={SUBTOTAL_CELL} />);
+    blankRun = 0;
+  };
+  columns.forEach((c, i) => {
+    const cell = totals[c];
+    if (cell) {
+      flush(i);
+      cells.push(cell);
+    } else {
+      blankRun += 1;
+    }
+  });
+  flush(columns.length);
+
+  return <TableRow className="bg-accent text-accent-foreground hover:bg-accent">{cells}</TableRow>;
 }

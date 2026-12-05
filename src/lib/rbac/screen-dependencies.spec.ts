@@ -42,6 +42,8 @@ const API_FEATURE: Record<string, string | string[] | null> = {
   payrollApi: 'payroll',
   branchCashApi: 'branch-cash',
   landingApi: 'landing',
+  // GET is read by every sheet; only the PUT carries 'inventory-sheet-settings'.
+  inventorySheetSettingsApi: null,
 };
 
 /**

@@ -26,7 +26,7 @@ export default function InventoryDesktop({ day }: { day: InventoryDay }) {
     today, dateMode, draftFrom, draftTo, filterDateFrom, filterDateTo, filterBranch, selectedBranchId, isRange,
     branches, productById, invQuery, comparisonQuery, comparisonPeriod, rows, displayRows, rowsByType, uninitializedCount,
     bulkCreateMutation, pendingUpdates, handleCellChange, discardPending, savePendingMutation, totalPending,
-    isEditable, editableFields, canAdjust, canCreateInventory, canImport, canSeeCash, canSeeRevenue,
+    isEditable, editableFields, hiddenColumns, canAdjust, canCreateInventory, canImport, canSeeCash, canSeeRevenue,
     commitDates, changeBranch, stepDate, handleDateModeChange, setDraftFrom, setDraftTo,
     adjRow, setAdjRow, discardDialog, confirmDiscard,
   } = day;
@@ -129,6 +129,7 @@ export default function InventoryDesktop({ day }: { day: InventoryDay }) {
               isRange={isRange}
               isEditable={isEditable}
               editableFields={editableFields}
+              hiddenColumns={hiddenColumns}
               hasBranchFilter={filterBranch !== ''}
               canAdjust={canAdjust}
               showRevenue={canSeeRevenue}
