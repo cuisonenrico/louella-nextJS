@@ -26,6 +26,8 @@ interface InventoryTypeTablesProps {
   pendingUpdates: Map<number, Partial<Inventory>>;
   isRange: boolean;
   isEditable: boolean;
+  /** The counts this user may type (`inventory-history:edit-*`); the rest show as text. */
+  editableFields: ReadonlySet<EditableField>;
   hasBranchFilter: boolean;
   canAdjust: boolean;
   /** `inventory-history:revenue` — branch managers do not get it by default. */
@@ -40,6 +42,7 @@ export default function InventoryTypeTables({
   pendingUpdates,
   isRange,
   isEditable,
+  editableFields,
   hasBranchFilter,
   canAdjust,
   showRevenue,
@@ -58,7 +61,9 @@ export default function InventoryTypeTables({
     [],
   );
 
-  const { moveInColumn, moveLinear } = useSheetNavigation(orderedRowIds, EDITABLE_FIELDS, getInputId);
+  // The cursor only visits cells that are inputs.
+  const navFields = useMemo(() => EDITABLE_FIELDS.filter((f) => editableFields.has(f)), [editableFields]);
+  const { moveInColumn, moveLinear } = useSheetNavigation(orderedRowIds, navFields, getInputId);
 
   const columnCount =
     1 + // Product
@@ -114,6 +119,7 @@ export default function InventoryTypeTables({
                   product={productById.get(inv.productId)}
                   pending={pendingUpdates.get(inv.id)}
                   isEditable={isEditable}
+                  editableFields={editableFields}
                   isRange={isRange}
                   hasBranchFilter={hasBranchFilter}
                   canAdjust={canAdjust}

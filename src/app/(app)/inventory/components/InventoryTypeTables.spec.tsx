@@ -11,7 +11,12 @@ const row: Inventory = {
   leftoverCountedAt: '2026-10-16T10:00:00Z',
 };
 
-function renderTables(opts: { isRange?: boolean; showRevenue: boolean }) {
+function renderTables(opts: {
+  isRange?: boolean;
+  showRevenue: boolean;
+  isEditable?: boolean;
+  editableFields?: ReadonlySet<'delivery' | 'leftover' | 'reject'>;
+}) {
   render(
     <TooltipProvider>
       <InventoryTypeTables
@@ -19,7 +24,8 @@ function renderTables(opts: { isRange?: boolean; showRevenue: boolean }) {
         productById={new Map([[1, product]])}
         pendingUpdates={new Map()}
         isRange={opts.isRange ?? false}
-        isEditable={false}
+        isEditable={opts.isEditable ?? false}
+        editableFields={opts.editableFields ?? new Set(['delivery', 'leftover', 'reject'])}
         hasBranchFilter
         canAdjust={false}
         showRevenue={opts.showRevenue}
@@ -86,5 +92,14 @@ describe('InventoryTypeTables columns', () => {
     renderTables({ showRevenue: false });
     const subtotal = screen.getByRole('row', { name: /Bread subtotal/ });
     expect(within(subtotal).queryByText('₱136')).toBeNull();
+  });
+
+  it('shows a count the user may not type as plain text, and the others as inputs', () => {
+    renderTables({ showRevenue: false, isEditable: true, editableFields: new Set(['leftover', 'reject']) });
+    expect(document.getElementById('inventory-input-9-delivery')).toBeNull();
+    expect(document.getElementById('inventory-input-9-leftover')).not.toBeNull();
+    expect(document.getElementById('inventory-input-9-reject')).not.toBeNull();
+    const cells = within(screen.getByRole('row', { name: /Pandesal/ })).getAllByRole('cell');
+    expect(cells[2].textContent?.trim()).toBe('30');
   });
 });

@@ -5,6 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import dayjs from 'dayjs';
 import { toast } from 'sonner';
 import { useCan } from '@/lib/rbac/useHasFeature';
+import { useEditableFields } from './useEditableFields';
 import { useAuth } from '@/contexts/AuthContext';
 import { addDays, manilaToday } from '@/lib/manilaDate';
 import { branchesApi, inventoryApi, productsApi } from '@/lib/apiServices';
@@ -41,6 +42,7 @@ export function useInventoryDay({ requireBranch = false }: { requireBranch?: boo
   const canImport = useCan('inventory-import:import');
   const canSeeCash = useCan('branch-cash');
   const canSeeRevenue = useCan('inventory-history:revenue');
+  const editableFields = useEditableFields();
   // Manila's day, not the device's: a phone or CI runner in another zone would
   // otherwise open the sheet on the wrong date (AGENTS.md: pin the zone).
   const today = manilaToday();
@@ -238,13 +240,15 @@ export function useInventoryDay({ requireBranch = false }: { requireBranch?: boo
 
   // Cell editing
   const handleCellChange = useCallback((invId: number, field: 'delivery' | 'leftover' | 'reject', value: number) => {
+    // The server would refuse it: never queue a count this user may not type.
+    if (!editableFields.has(field)) return;
     setPendingUpdates((prev) => {
       const next = new Map(prev);
       const existing = next.get(invId) ?? {};
       next.set(invId, { ...existing, [field]: value });
       return next;
     });
-  }, []);
+  }, [editableFields]);
 
   const discardPending = useCallback(() => {
     setPendingUpdates(new Map());
@@ -263,7 +267,7 @@ export function useInventoryDay({ requireBranch = false }: { requireBranch?: boo
     today, dateMode, draftFrom, draftTo, filterDateFrom, filterDateTo, filterBranch, selectedBranchId, isRange,
     branches, products, productById, invQuery, comparisonQuery, comparisonPeriod, rows, displayRows, rowsByType, uninitializedCount,
     bulkCreateMutation, pendingUpdates, handleCellChange, discardPending, savePendingMutation, totalPending,
-    isEditable, canAdjust, canEditInventory, canCreateInventory, canImport, canSeeCash, canSeeRevenue,
+    isEditable, editableFields, canAdjust, canEditInventory, canCreateInventory, canImport, canSeeCash, canSeeRevenue,
     commitDates, changeBranch, stepDate, handleDateModeChange, setDraftFrom, setDraftTo,
     adjRow, setAdjRow, discardDialog, confirmDiscard,
   };

@@ -16,6 +16,7 @@ interface InventoryTableRowProps {
   product: Product | undefined;
   pending: Partial<Inventory> | undefined;
   isEditable: boolean;
+  editableFields: ReadonlySet<EditableField>;
   isRange: boolean;
   hasBranchFilter: boolean;
   canAdjust: boolean;
@@ -35,6 +36,7 @@ export function InventoryTableRow({
   product,
   pending,
   isEditable,
+  editableFields,
   isRange,
   hasBranchFilter,
   canAdjust,
@@ -77,7 +79,7 @@ export function InventoryTableRow({
       className={cn(CELL, 'p-0', field === 'leftover' && uncounted && 'italic text-muted-foreground')}
       title={field === 'leftover' && uncounted ? 'Not counted yet — enter the leftover to count this day' : undefined}
     >
-      {isEditable ? editCell(field) : <div className="px-2 text-right tabular-nums">{effectiveInv[field]}</div>}
+      {isEditable && editableFields.has(field) ? editCell(field) : <div className="px-2 text-right tabular-nums">{effectiveInv[field]}</div>}
     </TableCell>
   );
 
