@@ -99,7 +99,8 @@ export class InventorySheet {
   }
 
   row(productName: string): Locator {
-    return this.page.getByRole('row').filter({ has: this.page.getByRole('cell', { name: productName, exact: true }) });
+    // The Product cell also holds the comment button, so match the name's own text, not the cell's name.
+    return this.page.getByRole('row').filter({ has: this.page.getByText(productName, { exact: true }) });
   }
 
   cell(productName: string, column: SheetColumn): Locator {
@@ -135,6 +136,11 @@ export class InventorySheet {
     if (INPUT_COLUMNS.includes(column) && (await cell.locator('input').count()) > 0)
       await expect(cell.locator('input')).toHaveValue(String(expected));
     else await expect(cell).toHaveText(String(expected));
+  }
+
+  /** The row's comment button ("Comments (n)" or "Comments (n), open"). */
+  commentsButton(productName: string): Locator {
+    return this.row(productName).getByRole('button', { name: /^Comments \(\d+\)/ });
   }
 
   /** The column headers on screen, in order. */

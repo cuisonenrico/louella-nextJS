@@ -239,6 +239,21 @@ Spec: `docs/superpowers/specs/2026-12-05-inventory-sheet-columns-design.md`.
   follows only Stock ₱, Sold and Revenue. Its e2e runs in the serial
   `global-settings` project.
 
+### Inventory row comments
+
+Spec: `docs/superpowers/specs/2026-12-05-inventory-row-comments-design.md`.
+
+- **How a manager flags what they may not change** (a short delivery): a
+  thread of `InventoryComment`s on the row, from the phone or the sheet.
+  Comments never change a figure and are never edited or deleted, so no lock
+  or verified day blocks them.
+- **Open** = a comment newer than `Inventory.commentsResolvedAt`
+  (`isThreadOpen`, `src/lib/inventory/comments.ts`); an admin resolves
+  (`inventory-history:resolve-comments`), a later comment reopens.
+- The day sheet carries `commentCount`/`openComments` per row (merged in the
+  controller after the cached read). Branch-cash shows open threads as a
+  **warning; verify is never blocked**.
+
 ### Known serverless trade-offs
 
 - **Rate limiting is per-instance.** `ThrottlerModule` keeps its bucket in
