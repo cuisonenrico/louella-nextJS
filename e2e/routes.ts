@@ -33,6 +33,7 @@ export const STATIC_ROUTES = [
   '/settings/jobs',
   '/settings/payroll',
   '/settings/landing',
+  '/settings/inventory-sheet',
   '/no-access',
   '/change-password',
 ];

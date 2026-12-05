@@ -221,6 +221,23 @@ Spec: `docs/superpowers/specs/2026-09-24-landing-page-cms-design.md`.
 - Editor: Settings → Landing Page (`/settings/landing`), feature key `landing`,
   `@Roles(ADMIN)` on every write.
 
+### Inventory sheet columns and edit rights
+
+Spec: `docs/superpowers/specs/2026-12-05-inventory-sheet-columns-design.md`.
+
+- **Who may type each count** is a permission: `inventory-history:edit-delivery`,
+  `:edit-leftover`, `:edit-reject`. Managers get leftover + reject; INVENTORY
+  (the kitchen) and ADMIN get all three. Delivery otherwise comes from
+  finalized production orders.
+- **Enforced in the write**, not by a decorator: `src/server/inventory/field-edit-rights.ts`
+  refuses a *changed* value (an unchanged resend passes) on every inventory
+  writer and on the XLSX import, inside the transaction.
+- **Which columns show** is one app-wide setting, `InventorySheetSettings`
+  (Settings → Inventory Sheet, admin). Product, Delivery, Leftover and Reject
+  are always shown. Header, rows and subtotal render from
+  `visibleSheetColumns` (`src/lib/inventory/sheetColumns.ts`); the phone drops
+  the same figures. Its e2e runs in the serial `global-settings` project.
+
 ### Known serverless trade-offs
 
 - **Rate limiting is per-instance.** `ThrottlerModule` keeps its bucket in

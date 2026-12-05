@@ -70,6 +70,9 @@ short id (`E2E-7f3a9c Bread 1`). Every test owns its data, so tests run in paral
 
 Two things are shared, on purpose: **materials are global** (`MaterialInventory` has no branch), so each test
 uses its own material; and **a payroll run covers everyone in the cutoff**, so `full/payroll.spec.ts` is serial.
+App-wide settings (Settings → Inventory Sheet) live in `e2e/global/` and run in the `global-settings` project,
+after the other projects finish, because a change there is seen by every parallel test. Each spec restores what it
+changes. To run them alone: `npx playwright test --project=global-settings --no-deps`.
 
 ## Rules
 

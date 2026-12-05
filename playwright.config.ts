@@ -48,7 +48,7 @@ export default defineConfig({
   // No shared storageState / setup project: each test signs in on its own
   // (fixtures/test.ts), because a refresh token cannot be shared across tests.
   projects: [
-    { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: '**/full/phone/**' },
+    { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: ['**/full/phone/**', '**/global/**'] },
     {
       name: 'tablet-webkit',
       use: { ...devices['iPad (gen 7) landscape'] },
@@ -59,10 +59,19 @@ export default defineConfig({
       // Payroll finalizes shared cutoffs, so two projects running it at once would collide. It is
       // desktop-only (its rules don't depend on the browser), which lets the two projects run side
       // by side — and a desktop failure no longer hides the tablet result as "did not run".
-      testIgnore: [/payroll\.spec\.ts/, '**/full/phone/**'],
+      testIgnore: [/payroll\.spec\.ts/, '**/full/phone/**', '**/global/**'],
     },
     // The branch manager's phone (Android, ~412px). Runs only the phone-layout specs; the rules
     // themselves are covered by the desktop and tablet projects.
     { name: 'phone-chromium', use: { ...devices['Pixel 7'] }, testMatch: '**/full/phone/*.spec.ts' },
+    // App-wide settings (e2e/global/): changing one would race every parallel test that reads it,
+    // so these run alone, after the other projects finish, and restore what they change.
+    {
+      name: 'global-settings',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: '**/global/*.spec.ts',
+      dependencies: ['desktop-chromium', 'tablet-webkit', 'phone-chromium'],
+      fullyParallel: false,
+    },
   ],
 });

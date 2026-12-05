@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import { test, expect } from '../fixtures/test';
 import type { Api } from '../fixtures/api';
 import { addDays, today } from '../fixtures/dates';
-import { buildWorld } from '../fixtures/world';
+import { buildWorld, managerPage } from '../fixtures/world';
 import { assertSafeDatabase, loadE2eEnv } from '../support/env';
 
 type Row = { productId: number; quantity: number; delivery: number; leftover: number; reject: number; leftoverCountedAt: string | null };
@@ -101,5 +101,41 @@ test.describe('inventory import', () => {
     } finally {
       await api.patch(`/products/${shelf.id}`, { isActive: false });
     }
+  });
+
+  // The import writes delivery, leftover and reject, so it answers to the same
+  // inventory-history:edit-* keys as the sheet: a branch manager may not change delivery.
+  test('a branch manager cannot import a delivery that differs from the stored day', async ({ api, browser }) => {
+    const world = await buildWorld(api, { products: 1 });
+    const p = world.products[0];
+    const day = today();
+    await api.post('/inventory', { branchId: world.branch.id, productId: p.id, date: day, quantity: 0, delivery: 20, reject: 0 });
+    // Managers do not import by default; this one is granted it, and nothing else changes.
+    for (const featureKey of ['inventory-import', 'inventory-import:preview', 'inventory-import:import']) {
+      await api.put(`/permissions/users/${world.manager.id}`, { featureKey, enabled: true });
+    }
+
+    const page = await managerPage(browser, world);
+    await page.goto('/inventory-import');
+    await page.locator('input[type="file"]').setInputFiles({
+      name: `${world.branch.name}.xlsx`,
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: workbook(day, [[p.name, p.price, 25, 3, 0]]),
+    });
+    await page.getByLabel('Branch').click();
+    await page.getByRole('option', { name: world.branch.name, exact: true }).click();
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+
+    const alert = page.getByTestId('import-field-rights');
+    await expect(alert).toContainText('not allowed to edit');
+    await expect(alert).toContainText(`${day} · ${p.name} · Delivery`);
+    // The day already holds data: overwriting it would change delivery, so that is refused;
+    // skipping leaves the day alone, so it stays available.
+    await expect(page.getByRole('button', { name: 'Overwrite existing days' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /^Import \(skip/ })).toBeEnabled();
+
+    const rows = await api.get<Row[]>(`/inventory/branch/${world.branch.id}/date`, { date: day });
+    expect(rows.find((r) => r.productId === p.id)!.delivery).toBe(20);
+    await page.context().close();
   });
 });

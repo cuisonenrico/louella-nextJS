@@ -2,6 +2,7 @@ import { test, expect } from '../fixtures/test';
 import { addDays, today, yesterday } from '../fixtures/dates';
 import { buildWorld, managerPage } from '../fixtures/world';
 import { InventorySheet } from '../pages/inventory-sheet.page';
+import { Api } from '../fixtures/api';
 import type { SalesDay } from '../support/types';
 
 // Driven as admin: see the note in pages/inventory-sheet.page.ts about scoped managers.
@@ -126,6 +127,10 @@ test.describe('inventory sheet @stress', () => {
   test('a branch manager loads their own daily sheet and can save it', async ({ api, browser }) => {
     const world = await buildWorld(api, { products: 1 });
     const product = world.products[0].name;
+    // Delivery comes from production orders or the office, not the manager.
+    await api.post('/inventory', {
+      branchId: world.branch.id, productId: world.products[0].id, date: today(), quantity: 0, delivery: 12, reject: 0,
+    });
     const page = await managerPage(browser, world);
     const failed: string[] = [];
     page.on('response', (r) => {
@@ -135,7 +140,7 @@ test.describe('inventory sheet @stress', () => {
     const sheet = new InventorySheet(page);
     await sheet.open(world.branch.name, today(), [product]);
     // The write path too: the manager's own PATCH /inventory/bulk goes through the same guard.
-    await sheet.enter(product, { delivery: 12, leftover: 2 });
+    await sheet.enter(product, { leftover: 2 });
     await sheet.expectNumber(product, 'Sold', 12 - 2);
 
     expect(failed).toEqual([]);
@@ -184,11 +189,12 @@ test.describe('inventory sheet @stress', () => {
   test('a branch manager sees the stock value but no revenue', async ({ api, browser }) => {
     const world = await buildWorld(api, { products: 1 });
     const p = world.products[0];
+    await api.post('/inventory', { branchId: world.branch.id, productId: p.id, date: today(), quantity: 0, delivery: 10, reject: 0 });
     const page = await managerPage(browser, world);
     const sheet = new InventorySheet(page);
 
     await sheet.open(world.branch.name, today(), [p.name]);
-    await sheet.enter(p.name, { delivery: 10, leftover: 2 });
+    await sheet.enter(p.name, { leftover: 2 });
     await expect(sheet.cell(p.name, 'Stock ₱')).toHaveText(`₱${(10 * p.price).toLocaleString()}`);
     await sheet.expectNumber(p.name, 'Sold', 8);
     await expect(page.getByRole('columnheader', { name: 'Revenue', exact: true })).toHaveCount(0);
@@ -199,6 +205,46 @@ test.describe('inventory sheet @stress', () => {
     await expect(summary.getByRole('group', { name: 'Sales' })).toHaveCount(0);
     await expect(summary).not.toContainText('₱');
     await page.context().close();
+  });
+
+  // Branch managers count leftover and reject; delivery comes from production orders and the
+  // office corrects it (inventory-history:edit-delivery, admin and kitchen only by default).
+  test('a branch manager types leftover and reject but cannot change delivery', async ({ api, browser, request }) => {
+    const world = await buildWorld(api, { products: 1 });
+    const p = world.products[0];
+    const created = await api.post<{ id: number }>('/inventory', {
+      branchId: world.branch.id, productId: p.id, date: today(), quantity: 0, delivery: 10, reject: 0,
+    });
+    const page = await managerPage(browser, world);
+    const sheet = new InventorySheet(page);
+
+    await sheet.open(world.branch.name, today(), [p.name]);
+    await expect(sheet.cell(p.name, 'Delivery').locator('input')).toHaveCount(0);
+    await sheet.expectNumber(p.name, 'Delivery', 10);
+    await sheet.enter(p.name, { leftover: 3, reject: 1 });
+    await sheet.expectNumber(p.name, 'Sold', 10 - 3 - 1);
+
+    // The server refuses it too, not just the screen.
+    const manager = await Api.login(request, { email: world.manager.email, password: world.manager.password });
+    const refused = await manager.raw('PATCH', '/inventory/bulk', [{ id: created.id, delivery: 11 }], { branchId: world.branch.id });
+    expect(refused.status()).toBe(403);
+    expect(await refused.text()).toContain('You cannot change Delivery');
+    // Resending the unchanged delivery with a count is fine (the phone and sheet do this).
+    const ok = await manager.raw('PATCH', '/inventory/bulk', [{ id: created.id, delivery: 10, leftover: 4 }], { branchId: world.branch.id });
+    expect(ok.status()).toBe(200);
+    await page.context().close();
+  });
+
+  test('an admin corrects the delivery on the sheet', async ({ api, page }) => {
+    const world = await buildWorld(api, { products: 1 });
+    const p = world.products[0];
+    const sheet = new InventorySheet(page);
+
+    await sheet.open(world.branch.name, today(), [p.name]);
+    await sheet.enter(p.name, { delivery: 10 });
+    await sheet.enter(p.name, { delivery: 8, leftover: 2 });
+    await sheet.expectNumber(p.name, 'Delivery', 8);
+    await sheet.expectNumber(p.name, 'Sold', 6);
   });
 
   test('wide screens get no phone tab bar', async ({ page }) => {
