@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, MessageSquare } from 'lucide-react';
 import type { Inventory, Product } from '@/types';
 import { Button } from '@/components/ui/button';
 import { ProductSheet } from '@/components/mobile/ProductSheet';
 import { Stepper } from '@/components/mobile/Stepper';
 import { rowFigures, type CountFields } from '@/lib/inventory/rowFigures';
 import DeliveryBlock from './DeliveryBlock';
+import CommentThread from '@/components/inventory/CommentThread';
 import type { SheetColumnId } from '@/lib/inventory/sheetColumns';
 
 interface CountSheetProps {
@@ -48,6 +49,7 @@ export default function CountSheet({
   const shown = rowFigures(inv, queued, product);
   const [edits, setEdits] = useState<{ delivery?: number; leftover?: number | null; reject?: number }>({});
   const [editingDelivery, setEditingDelivery] = useState(false);
+  const [showComments, setShowComments] = useState(false);
   const delivery = edits.delivery ?? shown.delivery;
   const reject = edits.reject ?? shown.reject;
   const leftover = 'leftover' in edits ? (edits.leftover ?? null) : shown.uncounted ? null : shown.leftover;
@@ -150,6 +152,24 @@ export default function CountSheet({
           </>
         ) : null}
       </p>
+      {/* A comment flags what this person may not change (a short delivery) for the
+          admin who reviews the day. It needs signal; it is not part of the count queue. */}
+      {inv.commentCount !== undefined ? (
+        showComments ? (
+          <CommentThread inventoryId={inv.id} />
+        ) : (
+          <Button
+            variant="outline"
+            className="h-11 justify-start gap-2"
+            aria-label={`Comments (${inv.commentCount})${inv.openComments ? ', open' : ''}`}
+            onClick={() => setShowComments(true)}
+          >
+            <MessageSquare data-icon="inline-start" />
+            Comments ({inv.commentCount})
+            {inv.openComments ? <span className="ml-auto text-xs font-semibold text-amber-700">open</span> : null}
+          </Button>
+        )
+      ) : null}
     </ProductSheet>
   );
 }

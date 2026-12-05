@@ -37,4 +37,14 @@ describe('CountList', () => {
     expect(screen.queryByText('Sold')).toBeNull();
     expect(document.querySelector('[data-field="sold"]')).toBeNull();
   });
+
+  it('marks a row with an open comment thread', () => {
+    inv.openComments = true;
+    try {
+      list([]);
+      expect(screen.getByLabelText('Open comments')).toBeInTheDocument();
+    } finally {
+      inv.openComments = undefined;
+    }
+  });
 });

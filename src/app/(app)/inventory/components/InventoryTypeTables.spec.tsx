@@ -134,4 +134,31 @@ describe('InventoryTypeTables columns', () => {
     expect(width(screen.getByRole('row', { name: /Pandesal/ }))).toBe(headers.length);
     expect(width(screen.getByRole('row', { name: /Bread subtotal/ }))).toBe(headers.length);
   });
+
+  it('puts a comment button on each row, marked when a thread is open', () => {
+    row.commentCount = 2;
+    row.openComments = true;
+    try {
+      renderTables({ showRevenue: false });
+      expect(screen.getByRole('button', { name: 'Comments (2), open' })).toBeInTheDocument();
+    } finally {
+      row.commentCount = undefined;
+      row.openComments = undefined;
+    }
+  });
+
+  it('still offers a comment button on a row with none yet', () => {
+    row.commentCount = 0;
+    try {
+      renderTables({ showRevenue: false });
+      expect(screen.getByRole('button', { name: 'Comments (0)' })).toBeInTheDocument();
+    } finally {
+      row.commentCount = undefined;
+    }
+  });
+
+  it('shows no comment button where the view carries no counts (ranges, all branches)', () => {
+    renderTables({ showRevenue: false });
+    expect(screen.queryByRole('button', { name: /^Comments/ })).toBeNull();
+  });
 });

@@ -7,6 +7,7 @@ import { TableCell, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { SheetInput } from '@/components/sheet/SheetInput';
+import CommentsButton from '@/components/inventory/CommentsButton';
 import { SHEET_CELL as CELL } from '@/components/sheet/styles';
 import { rowFigures } from '@/lib/inventory/rowFigures';
 import type { SheetColumn } from '@/lib/inventory/sheetColumns';
@@ -90,7 +91,18 @@ export function InventoryTableRow({
       <TableCell
         className={cn(CELL, 'sticky left-0 z-10 px-2 font-medium', hasPending ? 'bg-amber-50' : 'bg-background')}
       >
-        {product?.name ?? `Product #${inv.productId}`}
+        <div className="flex items-center justify-between gap-1">
+          <span>{product?.name ?? `Product #${inv.productId}`}</span>
+          {/* Counts come with the single branch-day sheet only; elsewhere they'd be a guess. */}
+          {inv.commentCount !== undefined ? (
+            <CommentsButton
+              inventoryId={inv.id}
+              productName={product?.name ?? `Product #${inv.productId}`}
+              count={inv.commentCount}
+              open={inv.openComments ?? false}
+            />
+          ) : null}
+        </div>
       </TableCell>
     ),
     prevLeftover: (

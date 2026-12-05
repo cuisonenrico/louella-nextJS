@@ -60,6 +60,9 @@ export default function CountList({ rowsByType, productById, figures, hiddenColu
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex items-center gap-1.5 font-medium">
                       <span className="truncate">{product?.name ?? `Product #${inv.productId}`}</span>
+                      {inv.openComments ? (
+                        <span aria-label="Open comments" title="Open comments" className="size-2 shrink-0 rounded-full bg-amber-500" />
+                      ) : null}
                       {f.adjSum !== 0 ? (
                         <Badge variant="outline" className="shrink-0 px-1.5 text-[10px]">
                           {f.adjSum > 0 ? `+${f.adjSum}` : `−${Math.abs(f.adjSum)}`}

@@ -69,4 +69,9 @@ describe('CountSheet', () => {
     expect(screen.queryByText(/Sold 15/)).toBeNull();
     expect(screen.queryByText(/₱60/)).toBeNull();
   });
+
+  it('offers the row’s comments, marked when a thread is open', () => {
+    sheet(row({ commentCount: 1, openComments: true }));
+    expect(screen.getByRole('button', { name: 'Comments (1), open' })).toBeInTheDocument();
+  });
 });
