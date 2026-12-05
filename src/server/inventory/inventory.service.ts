@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { assertFieldEditRights } from './field-edit-rights';
 import { Prisma, ProductType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -112,13 +113,18 @@ export class InventoryService {
     }
   }
 
-  async create(body: CreateInventoryDto, userId?: number) {
-    const [row] = await this.writeEntries([body], userId);
+  /**
+   * `permissions` are the caller's effective keys; each typed count it changes
+   * must be one they may edit (field-edit-rights.ts). The controller always
+   * passes them. Omitted only by trusted server code and the chain specs.
+   */
+  async create(body: CreateInventoryDto, userId?: number, permissions?: readonly string[]) {
+    const [row] = await this.writeEntries([body], userId, permissions);
     return row;
   }
 
-  async createBulk(items: CreateInventoryDto[], userId?: number) {
-    return this.writeEntries(items, userId);
+  async createBulk(items: CreateInventoryDto[], userId?: number, permissions?: readonly string[]) {
+    return this.writeEntries(items, userId, permissions);
   }
 
   /**
@@ -136,7 +142,7 @@ export class InventoryService {
    * the transaction, so an impossible entry rolls everything back — the POST
    * path used to skip it entirely.
    */
-  private writeEntries(items: CreateInventoryDto[], userId?: number) {
+  private writeEntries(items: CreateInventoryDto[], userId?: number, permissions?: readonly string[]) {
     return this.prisma.$transaction(async (tx) => {
       // Chain locks before any row is written (see stock-chain.ts).
       await lockInventoryChains(tx, items);
@@ -153,6 +159,17 @@ export class InventoryService {
       const beforeByKey = new Map(
         before.map((r) => [`${r.branchId}:${r.productId}:${r.date.toISOString()}`, r]),
       );
+      if (permissions) {
+        assertFieldEditRights(
+          items.map((item) => {
+            const date = toUtcDay(item.date);
+            const prior = beforeByKey.get(`${item.branchId}:${item.productId}:${date.toISOString()}`);
+            // A soft-deleted day is re-entered from nothing.
+            return { candidate: { ...item, date }, stored: prior?.deletedAt ? undefined : prior };
+          }),
+          permissions,
+        );
+      }
       const ids: number[] = [];
       const audit: AuditEntry[] = [];
       const now = new Date();
@@ -613,11 +630,13 @@ export class InventoryService {
     body: UpdateInventoryDto,
     branchId?: number,
     userId?: number,
+    permissions?: readonly string[],
   ) {
     const { rows, cascadeUpdated } = await this.applyEdits(
       [{ id, ...body }],
       branchId,
       userId,
+      permissions,
     );
     return { ...rows[0], cascadeWarning: 0, cascadeUpdated };
   }
@@ -634,11 +653,12 @@ export class InventoryService {
     items: UpdateInventoryItemDto[],
     branchId?: number,
     userId?: number,
+    permissions?: readonly string[],
   ) {
     if (items.length === 0)
       return { updated: 0, cascadeUpdated: 0, cascadeWarnings: [] as CascadeWarning[] };
 
-    const { cascadeUpdated } = await this.applyEdits(items, branchId, userId);
+    const { cascadeUpdated } = await this.applyEdits(items, branchId, userId, permissions);
     return {
       updated: items.length,
       cascadeUpdated,
@@ -659,6 +679,7 @@ export class InventoryService {
     items: Array<UpdateInventoryDto & { id: number }>,
     branchId?: number,
     userId?: number,
+    permissions?: readonly string[],
   ) {
     return this.prisma.$transaction(async (tx) => {
       const ids = items.map((i) => i.id);
@@ -683,6 +704,16 @@ export class InventoryService {
         }
         throw new NotFoundException(
           `Inventory rows not found or outside your branch: ${missing.join(', ')}`,
+        );
+      }
+
+      if (permissions) {
+        assertFieldEditRights(
+          items.map((item) => {
+            const prior = beforeById.get(item.id)!;
+            return { candidate: { ...item, productId: prior.productId, date: prior.date }, stored: prior };
+          }),
+          permissions,
         );
       }
 

@@ -33,6 +33,7 @@ import {
 import { InventoryGapsQueryDto } from './dto/inventory-gaps-query.dto';
 import { RecascadeDto } from './dto/recascade.dto';
 import { CurrentUser } from '../common/decorators/user.decorator';
+import type { RequestUser } from '../common/utils/branch-access';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Autofill } from '../common/decorators/autofill.decorator';
 import { BranchGuard } from '../common/guards/branch.guard';
@@ -59,9 +60,9 @@ export class InventoryController {
   @Roles(UserRole.INVENTORY)
   create(
     @Body() body: CreateInventoryDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: RequestUser,
   ) {
-    return this.inventoryService.create(body, user?.id);
+    return this.inventoryService.create(body, user?.id, user?.permissions ?? []);
   }
 
   @Post('bulk')
@@ -70,9 +71,9 @@ export class InventoryController {
   createBulk(
     @Body(new ParseArrayPipe({ items: CreateInventoryDto }))
     body: CreateInventoryDto[],
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: RequestUser,
   ) {
-    return this.inventoryService.createBulk(body, user?.id);
+    return this.inventoryService.createBulk(body, user?.id, user?.permissions ?? []);
   }
 
   // One request for a whole sheet save. The per-row PATCH path below is still
@@ -83,13 +84,14 @@ export class InventoryController {
   updateBulk(
     @Body(new ParseArrayPipe({ items: UpdateInventoryItemDto }))
     body: UpdateInventoryItemDto[],
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: RequestUser,
     @Query('branchId') branchIdStr?: string,
   ) {
     return this.inventoryService.updateBulk(
       body,
       parseBranchId(branchIdStr),
       user?.id,
+      user?.permissions ?? [],
     );
   }
 
@@ -319,7 +321,7 @@ export class InventoryController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: UpdateInventoryDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: RequestUser,
     @Query('branchId') branchIdStr?: string,
   ) {
     return this.inventoryService.update(
@@ -327,6 +329,7 @@ export class InventoryController {
       body,
       parseBranchId(branchIdStr),
       user?.id,
+      user?.permissions ?? [],
     );
   }
 
