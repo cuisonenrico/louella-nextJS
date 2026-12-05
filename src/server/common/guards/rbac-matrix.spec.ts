@@ -40,6 +40,7 @@ import { CompaniesController } from '../../employees/companies.controller';
 import { PayrollController } from '../../payroll/payroll.controller';
 import { HolidaysController } from '../../payroll/holidays.controller';
 import { BranchCashController } from '../../branch-cash/branch-cash.controller';
+import { InventorySheetSettingsController } from '../../inventory-sheet-settings/inventory-sheet-settings.controller';
 import { LandingAdminController, LandingPublicController } from '../../landing/landing.controller';
 
 const reflector = new Reflector();
@@ -133,6 +134,9 @@ const MATRIX: [string, Target, [string, string, string, string]][] = [
   // material stock-card dialog needs it, so gating the list broke that screen
   // for anyone holding `material-stock` without `suppliers`.
   ['supplier list (open)', { controller: SuppliersController, method: 'findAll' },      [A, A, A, A]],
+  // Every sheet reads the column layout; only an admin changes it.
+  ['sheet columns read',   { controller: InventorySheetSettingsController, method: 'get' },    [A, A, A, A]],
+  ['sheet columns write',  { controller: InventorySheetSettingsController, method: 'update' }, [D, D, D, A]],
   // low-stock also accepts the mobile key, so the mobile screen can be granted
   // to a role without handing over the whole materials catalog. No default role
   // exercises that today — MANAGER and ADMIN hold both keys — but the ANY
@@ -235,6 +239,8 @@ describe('RBAC role x endpoint matrix', () => {
       'material list (open)',
       'supplier list (open)',
       'landing (public)',
+      // A list of hidden column ids: layout, not data.
+      'sheet columns read',
     ]);
 
     it.each(MATRIX)('%s', (label, target) => {

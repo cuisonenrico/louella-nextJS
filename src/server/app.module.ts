@@ -34,6 +34,7 @@ import { PermissionsModule } from './permissions/permissions.module';
 import { EmployeesModule } from './employees/employees.module';
 import { PayrollModule } from './payroll/payroll.module';
 import { BranchCashModule } from './branch-cash/branch-cash.module';
+import { InventorySheetSettingsModule } from './inventory-sheet-settings/inventory-sheet-settings.module';
 import { LandingModule } from './landing/landing.module';
 import { validateEnv } from './common/config/env.validation';
 import { throttleLimit } from './common/config/throttle-limits';
@@ -71,6 +72,7 @@ import { CacheNamespaceModule } from './common/cache/cache-namespace.module';
     EmployeesModule,
     PayrollModule,
     BranchCashModule,
+    InventorySheetSettingsModule,
     LandingModule,
   ],
   controllers: [AppController],

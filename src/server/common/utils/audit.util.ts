@@ -30,6 +30,7 @@ export type AuditEntity =
   | 'Holiday'
   | 'HolidayRestDayWork'
   | 'PayrollSettings'
+  | 'InventorySheetSettings'
   | 'ProductionOrder'
   | 'MaterialAdjustment';
 
@@ -61,6 +62,7 @@ export const AUDITED_FIELDS: Record<AuditEntity, readonly string[]> = {
   Holiday: ['date', 'name', 'type', 'isClosed', 'deletedAt'],
   HolidayRestDayWork: ['holidayId', 'employeeId', 'deletedAt'],
   PayrollSettings: ['regularHolidayMultiplier', 'specialHolidayMultiplier'],
+  InventorySheetSettings: ['hiddenColumns'],
   // `items` is a snapshot string (orderAuditRow): a draft's lines are replaced on edit,
   // so the history keeps what each version ordered.
   ProductionOrder: ['branchId', 'date', 'status', 'notes', 'items', 'deletedAt'],

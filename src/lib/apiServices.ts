@@ -51,6 +51,7 @@ import type {
   User,
   RejectionByProductItem,
 } from '@/types';
+import type { SheetColumnId } from '@/lib/inventory/sheetColumns';
 
 // ─── Auth ────────────────────────────────────────────────────────
 export const authApi = {
@@ -667,4 +668,15 @@ export const landingApi = {
       contentType,
       size,
     }),
+};
+
+// Which inventory sheet columns everyone sees (Settings → Inventory sheet).
+export interface InventorySheetSettings {
+  hiddenColumns: SheetColumnId[];
+  updatedAt: string | null;
+}
+export const inventorySheetSettingsApi = {
+  get: () => api.get<InventorySheetSettings>('/inventory-sheet-settings'),
+  update: (hiddenColumns: SheetColumnId[]) =>
+    api.put<InventorySheetSettings>('/inventory-sheet-settings', { hiddenColumns }),
 };

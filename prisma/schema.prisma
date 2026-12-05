@@ -1089,6 +1089,15 @@ model PayrollSettings {
   updatedAt                DateTime @updatedAt
 }
 
+// Which inventory sheet columns everyone sees (Settings → Inventory sheet).
+// Singleton, id 1; no row = every column shown. Ids: src/lib/inventory/sheetColumns.ts.
+model InventorySheetSettings {
+  id            Int      @id @default(1)
+  hiddenColumns String[] @default([])
+  updatedById   Int?
+  updatedAt     DateTime @updatedAt
+}
+
 // ─── Branch cash ─────────────────────────────────────────────────────────────
 // Drawer expenses, vale (cash advances to staff) and the counted cash, per
 // branch per Manila day. See docs/superpowers/specs/2026-09-24-branch-cash-design.md.

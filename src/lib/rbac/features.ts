@@ -790,6 +790,17 @@ export const FEATURES = [
     ],
   },
   {
+    // One column layout for everyone. Reading it is open to any signed-in
+    // user (every sheet needs it); this key gates the page and the PUT,
+    // which is also @Roles(ADMIN).
+    key: 'inventory-sheet-settings',
+    label: 'Inventory Sheet',
+    description: 'Choose which inventory sheet columns everyone sees',
+    routes: ['/settings/inventory-sheet'],
+    nav: { group: 'Settings', href: '/settings/inventory-sheet', label: 'Inventory Sheet', order: 64 },
+    platform: 'web',
+  },
+  {
     // The public marketing page. Reading it is public; this key gates the
     // editor and every write, which are also @Roles(ADMIN) on the server.
     key: 'landing',
