@@ -228,6 +228,20 @@ export const FEATURES = [
         description: 'Type the Reject count on the inventory sheet and import',
         minRole: 'INVENTORY',
       },
+      // Comment threads on a row: managers flag what they may not change
+      // (delivery) for the admin reviewing the day, who resolves them.
+      {
+        id: 'comment',
+        label: 'Comment on rows',
+        description: 'Leave comments on an inventory row for the admin who reviews the day',
+        minRole: 'INVENTORY',
+      },
+      {
+        id: 'resolve-comments',
+        label: 'Resolve comments',
+        description: "Mark an inventory row's comments as dealt with",
+        minRole: 'ADMIN',
+      },
       {
         id: 'recascade',
         label: 'Recascade',
@@ -1076,6 +1090,7 @@ export const ROLE_DEFAULTS: Record<RoleName, readonly PermissionKey[]> = {
     'inventory-history:edit-delivery',
     'inventory-history:edit-leftover',
     'inventory-history:edit-reject',
+    'inventory-history:comment',
     'inventory-adjustments',
     'inventory-adjustments:create',
     'inventory-adjustments:transfer',
@@ -1100,6 +1115,8 @@ export const ROLE_DEFAULTS: Record<RoleName, readonly PermissionKey[]> = {
     // Leftover and reject only: delivery comes from production orders.
     'inventory-history:edit-leftover',
     'inventory-history:edit-reject',
+    // ...and a comment on the row is how they flag a wrong delivery.
+    'inventory-history:comment',
     'inventory-adjustments',
     'inventory-adjustments:create',
     'inventory-adjustments:transfer',

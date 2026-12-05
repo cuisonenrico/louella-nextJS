@@ -57,6 +57,8 @@ INSERT INTO "Feature" (key, label, description, "createdAt") VALUES
   ('inventory-history:edit-delivery', 'Edit delivery',              'Type or correct the Delivery figure on the inventory sheet and import', NOW()),
   ('inventory-history:edit-leftover', 'Edit leftover',              'Type the Leftover count on the inventory sheet and import', NOW()),
   ('inventory-history:edit-reject',   'Edit reject',                'Type the Reject count on the inventory sheet and import', NOW()),
+  ('inventory-history:comment',       'Comment on rows',            'Leave comments on an inventory row for the admin who reviews the day', NOW()),
+  ('inventory-history:resolve-comments', 'Resolve comments',        'Mark an inventory row''s comments as dealt with', NOW()),
   -- inventory-sheet-settings
   ('inventory-sheet-settings',        'Inventory Sheet',            'Choose which inventory sheet columns everyone sees', NOW()),
   -- inventory-adjustments

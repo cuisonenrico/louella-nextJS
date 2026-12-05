@@ -242,6 +242,7 @@ describe('RBAC manifest', () => {
       '20261016100000_inventory_revenue_panel_key',
       '20261205100000_inventory_field_edit_keys',
       '20261205110000_inventory_sheet_settings',
+      '20261205120000_inventory_comments',
     ]
       .map((dir) =>
         readFileSync(join(REPO_ROOT, 'prisma', 'migrations', dir, 'migration.sql'), 'utf-8'),
