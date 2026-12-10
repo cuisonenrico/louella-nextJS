@@ -44,14 +44,14 @@ function renderTables(opts: {
 describe('InventoryTypeTables columns', () => {
   it('shows each count with its pesos beside it, Stock ₱ after Total Stock, and Revenue when allowed', () => {
     expect(renderTables({ showRevenue: true })).toEqual([
-      'Product', 'Prev. Leftover', 'Delivery', 'Delivery ₱', 'Adjustments', 'Total Stock', 'Stock ₱',
+      'Product', 'Prev. Leftover', 'Delivery', 'Delivery ₱', 'Pull In / Out', 'Total Stock', 'Stock ₱',
       'Leftover', 'Leftover ₱', 'Reject', 'Reject ₱', 'Sold', 'Revenue',
     ]);
   });
 
   it('drops Revenue without the revenue permission', () => {
     expect(renderTables({ showRevenue: false })).toEqual([
-      'Product', 'Prev. Leftover', 'Delivery', 'Delivery ₱', 'Adjustments', 'Total Stock', 'Stock ₱',
+      'Product', 'Prev. Leftover', 'Delivery', 'Delivery ₱', 'Pull In / Out', 'Total Stock', 'Stock ₱',
       'Leftover', 'Leftover ₱', 'Reject', 'Reject ₱', 'Sold',
     ]);
   });
@@ -110,7 +110,7 @@ describe('InventoryTypeTables columns', () => {
   it('leaves out the columns an admin hid', () => {
     const headers = renderTables({ showRevenue: true, hidden: ['stockPeso', 'deliveryPeso', 'revenue'] });
     expect(headers).toEqual([
-      'Product', 'Prev. Leftover', 'Delivery', 'Adjustments', 'Total Stock',
+      'Product', 'Prev. Leftover', 'Delivery', 'Pull In / Out', 'Total Stock',
       'Leftover', 'Leftover ₱', 'Reject', 'Reject ₱', 'Sold',
     ]);
   });

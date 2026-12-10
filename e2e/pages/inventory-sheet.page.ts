@@ -27,7 +27,7 @@ const COLUMNS = [
   'Prev. Leftover',
   'Delivery',
   'Delivery ₱',
-  'Adjustments',
+  'Pull In / Out',
   'Total Stock',
   'Stock ₱',
   'Leftover',
@@ -76,12 +76,12 @@ export class InventorySheet {
     if ((await dateInput.inputValue()) !== date) await dateInput.fill(date);
     expect((await loaded).ok()).toBe(true);
 
-    // Either the rows are there or the Initialize bar is. Not just the branch-only "Adjustments"
+    // Either the rows are there or the Initialize bar is. Not just the branch-only "Pull In / Out"
     // column: while the branch loads, the sheet still shows the "All" rows it had (keepPreviousData)
     // under the branch's header, so a header alone can be the old rows. This world's own product
     // is never among them unless the branch already has its rows.
     const initialize = this.page.getByRole('button', { name: /^Initialize \d+ rows?$/ });
-    const adjustments = this.page.getByRole('columnheader', { name: 'Adjustments', exact: true });
+    const adjustments = this.page.getByRole('columnheader', { name: 'Pull In / Out', exact: true });
     const ready = productNames.length > 0 ? this.row(productNames[0]) : adjustments;
     await expect(initialize.or(ready).first()).toBeVisible();
 
@@ -155,7 +155,7 @@ export class InventorySheet {
 
   /** Open the row's adjustments dialog (the gear button has no accessible name — it is the only button in the cell). */
   async openAdjustments(productName: string): Promise<Locator> {
-    await this.cell(productName, 'Adjustments').getByRole('button').click();
+    await this.cell(productName, 'Pull In / Out').getByRole('button').click();
     const dialog = this.page.getByRole('dialog');
     await expect(dialog.getByText(`Adjustments — ${productName}`)).toBeVisible();
     return dialog;

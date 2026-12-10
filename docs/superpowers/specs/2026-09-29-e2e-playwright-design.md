@@ -540,7 +540,7 @@ marked "sweep v1" is covered by the route sweep only.
 | `/settings/permissions` | permissions | sweep v1; v2 | Revoking a feature hides the nav item and redirects the user to their first permitted route |
 | `/settings/jobs` | jobs | sweep v1; v2 | Job runs listed with `trigger: 'auto'` after an autofill |
 | `/settings/payroll` | payroll | sweep v1; delete pending **done**; v2 | Holiday multipliers editable; used by drafts only. A holiday delete cannot be sent twice (`full/app-shell-ux.spec.ts`) |
-| `/settings/inventory-sheet` | inventory-sheet-settings | sweep; **done** | Admin hides a column for everyone, a manager's sheet drops it; no switch for Delivery/Leftover/Reject; manager PUT 403, GET open. Runs in the serial `global-settings` project after the others, since the setting is app-wide (`global/inventory-sheet-settings.spec.ts`) |
+| `/settings/inventory-sheet` | inventory-sheet-settings | sweep; **done** | Admin hides a column for everyone, a manager's sheet drops it; no switch for Delivery/Leftover/Reject; the adjustments column is labelled "Pull In / Out" on the switch and the sheet; manager PUT 403, GET open. Runs in the serial `global-settings` project after the others, since the setting is app-wide (`global/inventory-sheet-settings.spec.ts`) |
 | `/settings/landing` | landing | sweep v1; v3 | Edit draft, publish, `/` shows it; restore revision (needs Storage for images) |
 
 "sweep v1" means the route is covered in v1 only by the route sweep (§6.6).
