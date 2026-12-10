@@ -22,6 +22,9 @@ test.describe('inventory sheet column settings', () => {
     await page.goto('/settings/inventory-sheet');
     const totalStock = page.getByRole('switch', { name: 'Total Stock', exact: true });
     await expect(totalStock).toBeChecked();
+    // The adjustments column carries the paper sheet's name.
+    await expect(page.getByRole('switch', { name: 'Pull In / Out', exact: true })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Adjustments', exact: true })).toHaveCount(0);
     // The counts people type are always shown, so they have no switch.
     for (const name of ['Delivery', 'Leftover', 'Reject']) {
       await expect(page.getByRole('switch', { name, exact: true })).toHaveCount(0);
@@ -39,6 +42,8 @@ test.describe('inventory sheet column settings', () => {
     await sheet.open(world.branch.name, today(), [p.name]);
     const headers = await sheet.columnHeaders();
     expect(headers).not.toContain('Total Stock');
+    expect(headers).toContain('Pull In / Out');
+    expect(headers).not.toContain('Adjustments');
     expect(headers).toEqual(expect.arrayContaining(['Product', 'Delivery', 'Leftover', 'Reject', 'Stock ₱', 'Sold']));
     await manager.context().close();
   });

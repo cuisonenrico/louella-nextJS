@@ -30,7 +30,7 @@ export function useInventoryColumns({ filterBranch, isRange }: UseInventoryColum
   cols.push({ field: 'delivery', headerName: 'Delivery', editable: true, align: 'center', width: 'w-[90px]' });
 
   if (filterBranch !== '') {
-    cols.push({ field: 'adjustments', headerName: 'Adjustments', align: 'center', width: 'w-[110px]' });
+    cols.push({ field: 'adjustments', headerName: 'Pull In / Out', align: 'center', width: 'w-[110px]' });
   }
 
   if (!isRange) {

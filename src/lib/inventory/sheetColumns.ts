@@ -25,7 +25,7 @@ export type SheetColumnId = (typeof SHEET_COLUMNS)[number];
 export const SHEET_COLUMN_LABELS: Record<SheetColumnId, string> = {
   prevLeftover: 'Prev. Leftover',
   deliveryPeso: 'Delivery ₱',
-  adjustments: 'Adjustments',
+  adjustments: 'Pull In / Out',
   totalStock: 'Total Stock',
   stockPeso: 'Stock ₱',
   leftoverPeso: 'Leftover ₱',
